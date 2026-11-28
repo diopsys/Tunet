@@ -1,4 +1,4 @@
-## [Unreleased]
+## [1.31.12] — 2026-11-28
 
 ### Changed
 - Licht-Panel: Grill-Beleuchtung im Tab „Außen“ (Standardliste)
