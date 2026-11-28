@@ -39,6 +39,7 @@ export const DEFAULT_LIGHT_PANEL_TABS = [
     icon: 'mdi:outdoor-lamp',
     entities: [
       { entityId: 'light.terasse', name: 'Terrasse' },
+      { entityId: 'light.beleuchtung_grill', name: 'Grill' },
       { entityId: 'light.eingang', name: 'Eingang' },
       { entityId: 'light.beleuchtung_schuppen', name: 'Schuppen' },
       { entityId: 'light.wled_anpentaplus', name: 'Vordach' },
