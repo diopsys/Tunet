@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.31.12
+
+### Changed
+- Light panel: grill light in the “Außen” tab (default list)
+
 ## 1.31.11
 
 ### Added
