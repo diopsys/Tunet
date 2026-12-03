@@ -328,6 +328,17 @@ describe('motion', () => {
     expect(t.ha.callService).toHaveBeenCalledWith('light', 'turn_on', { entity_id: ['light.dach'] });
   });
 
+  it('ignores unavailable/unknown flapping of the sensor (HA restart)', async () => {
+    const t = await opened();
+    await t.engine.motionTick();
+    for (const [state, changed] of [['unavailable', 'r1'], ['unknown', 'r2'], ['off', 'r3']]) {
+      sensor(t.states, state, changed);
+      t.advance(1000);
+      await t.engine.motionTick();
+    }
+    expect(t.ha.callService).not.toHaveBeenCalled();
+  });
+
   it('does not switch on when it is too bright and logs that once', async () => {
     const t = await opened();
     t.states[1].state = '80';

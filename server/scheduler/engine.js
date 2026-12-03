@@ -207,7 +207,9 @@ export function createSchedulerEngine({
       const prev = sensorSeen.get(id);
       sensorSeen.set(id, { state: s?.state, changed: s?.last_changed });
       if (s?.state === 'on') motion = true;
-      else if (prev && prev.state !== 'on' && prev.changed !== s?.last_changed) motion = true;
+      // kurzer Impuls zwischen zwei Abfragen: vorher und jetzt „off“, aber neu geändert.
+      // Wechsel über unavailable/unknown (z. B. HA-Neustart) sind keine Bewegung.
+      else if (prev?.state === 'off' && s?.state === 'off' && prev.changed !== s?.last_changed) motion = true;
     }
     return motion;
   }

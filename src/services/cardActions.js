@@ -410,6 +410,12 @@ export const handleAddSelected = (ctx) => {
       return;
     }
 
+    case 'kinder': {
+      // Ohne Vorbelegung: die Boxen sind je Haushalt verschieden (settings.kinder)
+      commitSingleCard(`kinder_card_${Date.now()}`, {});
+      return;
+    }
+
     case 'car': {
       const cardId = `car_card_${Date.now()}`;
       commitSingleCard(cardId, { type: 'car', size: 'large' }, { openEdit: true });

@@ -1284,6 +1284,13 @@ function AddCardContent({
                     onSelect={setAddCardType}
                   />
                   <TypeButton
+                    type="kinder"
+                    icon={Music}
+                    label="Kinder"
+                    isActive={addCardType === 'kinder'}
+                    onSelect={setAddCardType}
+                  />
+                  <TypeButton
                     type="navimow"
                     icon={Sprout}
                     label={t('addCard.type.navimow') || 'Navimow'}
@@ -1375,6 +1382,8 @@ function AddCardContent({
                 renderSimpleAddSection(Clock, t('schedule.addCardDescription'), t('schedule.addCardButton'))
               ) : addCardType === 'medien' ? (
                 renderSimpleAddSection(Speaker, 'Medien-Kachel für einen Raum: Zone, Musik (Music Assistant, Spotify) und Fernseher mit Fenster. Belegt wird sie über die Kartenoptionen (settings.medien).', 'Medien hinzufügen')
+              ) : addCardType === 'kinder' ? (
+                renderSimpleAddSection(Music, 'Kinder-Kachel: Musikboxen der Kinder mit an/aus, Titel, Ausschaltzeit, „+15“ und Ausschalten. Belegt über die Kartenoptionen (settings.kinder).', 'Kinder hinzufügen')
               ) : addCardType === 'navimow' ? (
                 renderSimpleAddSection(Sprout, 'Navimow Mähroboter Karte hinzufügen', t('addCard.type.navimow') || 'Navimow hinzufügen')
               ) : addCardType === 'room' ? (
