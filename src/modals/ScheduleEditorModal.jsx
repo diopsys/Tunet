@@ -183,6 +183,8 @@ function EntitySelect({ value, onChange, entities, filter, placeholder }) {
 const isLux = (id) =>
   id.startsWith('sensor.') && /lux|illuminance|helligkeit|beleuchtungsst/.test(id);
 const isFlag = (id) => /^(calendar|binary_sensor|input_boolean)\./.test(id);
+const isMotionSensor = (id) =>
+  /^binary_sensor\..*(motion|occupancy|bewegung|praesenz|presence|anwesenheit)/.test(id);
 
 export default function ScheduleEditorModal({
   open,
@@ -224,6 +226,8 @@ export default function ScheduleEditorModal({
     });
   const setCond = (patch) => setDraft((d) => ({ ...d, conditions: { ...d.conditions, ...patch } }));
   const kind = targetKind(draft);
+  const motion = draft.motion || null;
+  const setMotion = (patch) => setDraft((d) => ({ ...d, motion: patch && { ...d.motion, ...patch } }));
   const windowed = (draft.mode || 'window') === 'window';
   const targetsEmpty = !draft.targets.entities.length && !draft.targets.areas.length;
   const preview = targetsEmpty
@@ -307,6 +311,7 @@ export default function ScheduleEditorModal({
     setError('');
     if (targetsEmpty) return setError(t('schedule.error.noTarget'));
     if (!draft.weekdays.length) return setError(t('schedule.error.noDay'));
+    if (motion && !motion.sensors?.length) return setError(t('schedule.error.noSensor'));
     setSaving(true);
     try {
       await onSave({ ...draft, name: draft.name?.trim() || '' });
@@ -447,7 +452,7 @@ export default function ScheduleEditorModal({
                     return (
                       <div key={slot.id} className={`flex flex-col gap-3 ${i ? 'border-t border-[var(--glass-border)] pt-3' : ''}`}>
                         <PointEditor
-                          title={draft.mode === 'off' ? t('schedule.switchOffAt') : t('schedule.switchOnAt')}
+                          title={motion ? t('schedule.motionFrom') : draft.mode === 'off' ? t('schedule.switchOffAt') : t('schedule.switchOnAt')}
                           point={slot.start}
                           onChange={(p) => setSlot({ start: p })}
                           t={t}
@@ -456,7 +461,7 @@ export default function ScheduleEditorModal({
                           <div>
                             <span className="mb-1 block text-[10px] font-semibold text-[var(--text-muted)] uppercase">{t('schedule.switchOff')}</span>
                             <div className="flex flex-wrap gap-1.5">
-                              {['time', 'duration', 'none'].map((style) => (
+                              {(motion ? ['time', 'duration'] : ['time', 'duration', 'none']).map((style) => (
                                 <button key={style} type="button" onClick={() => setOffStyle(style)} className={chip(offStyle === style)}>
                                   {t(`schedule.offStyle.${style}`)}
                                 </button>
@@ -465,7 +470,7 @@ export default function ScheduleEditorModal({
                           </div>
                         )}
                         {offStyle === 'time' && (
-                          <PointEditor title={t('schedule.switchOffAt')} point={slot.end} onChange={(p) => setSlot({ end: p })} t={t} />
+                          <PointEditor title={motion ? t('schedule.motionUntil') : t('schedule.switchOffAt')} point={slot.end} onChange={(p) => setSlot({ end: p })} t={t} />
                         )}
                         {offStyle === 'duration' && (
                           <div>
@@ -744,6 +749,63 @@ export default function ScheduleEditorModal({
                     )}
                   </Section>
                 )}
+
+                <Section title={t('schedule.motion')}>
+                  <label className="flex items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(motion)}
+                      onChange={(e) => {
+                        if (e.target.checked && offStyle === 'none') setOffStyle('time');
+                        setMotion(e.target.checked ? { sensors: [], holdMinutes: 3 } : null);
+                      }}
+                    />
+                    {t('schedule.motionOnly')}
+                  </label>
+                  {motion && (
+                    <>
+                      <p className="text-xs text-[var(--text-muted)]">{t('schedule.motionHint')}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(motion.sensors || []).map((id) => (
+                          <span key={id} className={`${chip(true)} inline-flex items-center gap-1.5`}>
+                            {entities?.[id]?.attributes?.friendly_name || id}
+                            <button
+                              type="button"
+                              onClick={() => setMotion({ sensors: motion.sensors.filter((x) => x !== id) })}
+                              aria-label={t('common.remove')}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
+                        <EntitySelect
+                          value={null}
+                          onChange={(v) =>
+                            v && !motion.sensors.includes(v) && setMotion({ sensors: [...motion.sensors, v] })
+                          }
+                          entities={entities}
+                          filter={isMotionSensor}
+                          placeholder={t('schedule.motionAdd')}
+                        />
+                        <label className="text-sm">
+                          <span className={label}>{t('schedule.motionHold')}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            max="240"
+                            value={motion.holdMinutes ?? ''}
+                            onChange={(e) =>
+                              setMotion({ holdMinutes: e.target.value === '' ? null : Number(e.target.value) })
+                            }
+                            className={input}
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
+                </Section>
 
                 <Section title={t('schedule.onlyIf')}>
                   <div className="flex flex-wrap gap-1.5">

@@ -71,6 +71,13 @@ export function sanitizeSchedule(input) {
   const weekdays = [...new Set((input.weekdays || []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
   if (!weekdays.length) return { error: 'Schedule needs at least one weekday' };
 
+  // Bewegungsmelder: Das Zeitfenster gibt nur frei, geschaltet wird bei Bewegung
+  const sensors = [...new Set((input.motion?.sensors || []).map(entityId).filter(Boolean))].slice(0, 10);
+  const motion = sensors.length
+    ? { sensors, holdMinutes: num(input.motion?.holdMinutes, 0, 240) ?? 3 }
+    : null;
+  if (motion && mode !== 'window') return { error: 'Motion schedules need a time window' };
+
   const action = input.action || {};
   const conditions = input.conditions || {};
   const presence = ['home', 'away'].includes(conditions.presence) ? conditions.presence : null;
@@ -98,6 +105,7 @@ export function sanitizeSchedule(input) {
         skipEntity: entityId(conditions.skipEntity),
         onlyEntity: entityId(conditions.onlyEntity),
       },
+      motion,
       simulate: Boolean(input.simulate),
       skipDay: /^\d{4}-\d{2}-\d{2}$/.test(input.skipDay || '') ? input.skipDay : null,
       skipInstance: str(input.skipInstance, 200) || null,

@@ -57,6 +57,7 @@ export function createDraft({ entities = [], areas = [], name = '' } = {}) {
     weekdays: [...ALL_WEEKDAYS],
     action: { on: {}, off: {}, rampOnMinutes: 0, rampOffMinutes: 0 },
     conditions: { presence: null, darkOnly: false, luxEntity: null, luxBelow: null, skipEntity: null, onlyEntity: null },
+    motion: null,
     simulate: false,
   };
   const kind = targetKind(draft);
@@ -126,6 +127,7 @@ export function formatWhen(ms, now, tz, t) {
 export function eventVerb(schedule, kind, t) {
   const mode = schedule.mode || 'window';
   const phase = mode === 'on' ? 'start' : mode === 'off' ? 'end' : kind;
+  if (schedule.motion?.sensors?.length) return t(phase === 'start' ? 'schedule.verb.motionOn' : 'schedule.verb.motionOff');
   const k = targetKind(schedule);
   if (k === 'cover') return t(phase === 'start' ? 'schedule.verb.open' : 'schedule.verb.close');
   if (k === 'climate') return t(phase === 'start' ? 'schedule.verb.comfort' : 'schedule.verb.eco');

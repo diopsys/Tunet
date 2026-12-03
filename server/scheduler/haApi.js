@@ -34,6 +34,7 @@ export function createHomeAssistantApi(target, fetchImpl = globalThis.fetch) {
   return {
     getConfig: () => request('/config'),
     getStates: () => request('/states'),
+    getState: (entityId) => request(`/states/${entityId}`),
     callService: (domain, service, data) => request(`/services/${domain}/${service}`, { method: 'POST', body: data }),
     /** Entitäten eines Bereichs, optional auf eine Domain beschränkt. */
     async areaEntities(areaId, domain) {

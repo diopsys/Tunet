@@ -125,6 +125,7 @@ const setup = ({ schedules = [schedule()], states = [], start }) => {
   const ha = {
     getConfig: vi.fn(async () => ({ latitude: ctx.lat, longitude: ctx.lon, time_zone: ctx.tz })),
     getStates: vi.fn(async () => states),
+    getState: vi.fn(async (id) => states.find((e) => e.entity_id === id)),
     callService: vi.fn(async () => []),
     areaEntities: vi.fn(async () => ['light.wz1', 'light.wz2']),
   };
@@ -244,6 +245,128 @@ describe('engine', () => {
     t.store.setState('lastTick', berlin('2026-11-12T21:59:55Z'));
     await t.engine.tick();
     expect(t.ha.callService).toHaveBeenCalledWith('light', 'turn_off', { entity_id: ['light.flur'] });
+  });
+});
+
+describe('motion', () => {
+  const motionSchedule = (extra = {}) =>
+    schedule({
+      targets: { entities: ['light.dach', 'light.terrasse'], areas: [] },
+      slots: [{ id: 's1', start: { type: 'time', time: '18:00' }, end: { type: 'time', time: '22:00' } }],
+      motion: { sensors: ['binary_sensor.garage'], holdMinutes: 3 },
+      conditions: { darkOnly: true, luxEntity: 'sensor.lux', luxBelow: 15 },
+      ...extra,
+    });
+  const motionStates = () => [
+    { entity_id: 'binary_sensor.garage', state: 'off', last_changed: 'a' },
+    { entity_id: 'sensor.lux', state: '2' },
+    { entity_id: 'light.dach', state: 'off' },
+    { entity_id: 'light.terrasse', state: 'on' },
+  ];
+  const sensor = (states, state, changed) => Object.assign(states[0], { state, last_changed: changed });
+  const opened = async (extra) => {
+    const states = motionStates();
+    const t = setup({ schedules: [motionSchedule(extra)], states, start: berlin('2026-11-12T17:00:05Z') });
+    t.store.setState('lastTick', berlin('2026-11-12T16:59:55Z'));
+    await t.engine.tick();
+    return { ...t, states };
+  };
+
+  it('validates motion schedules', () => {
+    const { value } = sanitizeSchedule(motionSchedule({ motion: { sensors: ['binary_sensor.garage', 'kaputt'], holdMinutes: 999 } }));
+    expect(value.motion).toEqual({ sensors: ['binary_sensor.garage'], holdMinutes: 240 });
+    expect(sanitizeSchedule(motionSchedule({ motion: { sensors: [] } })).value.motion).toBeNull();
+    expect(sanitizeSchedule(motionSchedule({ motion: { sensors: ['binary_sensor.garage'] } })).value.motion.holdMinutes).toBe(3);
+    expect(sanitizeSchedule(motionSchedule({ mode: 'on' })).error).toMatch(/window/);
+  });
+
+  it('only releases the sensor at the window start, then switches on motion and off after the hold time', async () => {
+    const t = await opened();
+    expect(t.ha.callService).not.toHaveBeenCalled();
+    expect(t.store.listRuns()[0].message).toMatch(/frei/);
+    await t.engine.motionTick();
+    expect(t.ha.callService).not.toHaveBeenCalled();
+
+    sensor(t.states, 'on', 'b');
+    t.advance(1000);
+    await t.engine.motionTick();
+    // nur die Lampe, die noch aus war
+    expect(t.ha.callService).toHaveBeenCalledTimes(1);
+    expect(t.ha.callService).toHaveBeenCalledWith('light', 'turn_on', { entity_id: ['light.dach'] });
+    t.states[2].state = 'on';
+
+    // zu hell durch die eigene Lampe: egal, Sitzung läuft
+    t.states[1].state = '200';
+    sensor(t.states, 'off', 'c');
+    t.advance(1000);
+    await t.engine.motionTick();
+    t.advance(2 * 60_000);
+    await t.engine.motionTick();
+    // neue Bewegung im Nachlauf verwirft ihn
+    sensor(t.states, 'on', 'd');
+    t.advance(1000);
+    await t.engine.motionTick();
+    sensor(t.states, 'off', 'e');
+    t.advance(1000);
+    await t.engine.motionTick();
+    t.advance(2 * 60_000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledTimes(1);
+    t.advance(60_000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledTimes(2);
+    expect(t.ha.callService).toHaveBeenLastCalledWith('light', 'turn_off', { entity_id: ['light.dach'] });
+    expect(t.store.listRuns()[0].message).toMatch(/Nachlauf/);
+  });
+
+  it('detects a short pulse between two polls', async () => {
+    const t = await opened();
+    await t.engine.motionTick();
+    sensor(t.states, 'off', 'z');
+    t.advance(1000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledWith('light', 'turn_on', { entity_id: ['light.dach'] });
+  });
+
+  it('does not switch on when it is too bright and logs that once', async () => {
+    const t = await opened();
+    t.states[1].state = '80';
+    sensor(t.states, 'on', 'b');
+    await t.engine.motionTick();
+    t.advance(1000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).not.toHaveBeenCalled();
+    expect(t.store.listRuns().filter((r) => r.status === 'skipped')).toHaveLength(1);
+    // dunkel geworden: nach der Sperrzeit wieder geprüft
+    t.states[1].state = '3';
+    t.advance(30_000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledWith('light', 'turn_on', { entity_id: ['light.dach'] });
+  });
+
+  it('switches off at the window end even during motion, and does nothing outside the window', async () => {
+    const t = await opened();
+    sensor(t.states, 'on', 'b');
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledTimes(1);
+    t.set(berlin('2026-11-12T21:00:01Z'));
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenLastCalledWith('light', 'turn_off', { entity_id: ['light.dach'] });
+    t.store.setState('lastTick', berlin('2026-11-12T20:59:55Z'));
+    await t.engine.tick();
+    t.advance(1000);
+    await t.engine.motionTick();
+    expect(t.ha.callService).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a running session across a restart', async () => {
+    const t = await opened();
+    sensor(t.states, 'on', 'b');
+    await t.engine.motionTick();
+    const engine2 = createSchedulerEngine({ store: t.store, ha: t.ha, now: () => berlin('2026-11-12T17:30:00Z'), logger: { warn: () => {} } });
+    sensor(t.states, 'off', 'c');
+    await engine2.motionTick();
+    expect(t.store.getState(`motion:${t.saved[0].id}`).offAt).toBe(berlin('2026-11-12T17:33:00Z'));
   });
 });
 
