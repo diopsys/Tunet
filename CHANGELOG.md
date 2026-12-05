@@ -1,3 +1,12 @@
+## [1.31.14] — 2026-12-05
+
+### Changed
+- Wärmepumpe: Umstellung auf die HA-Integration „Daikin Heat Pump Control“ – Karte, Dialog, Hydraulik-Seite und HPSU-Ansicht nutzen die neuen Entities (`daikin_can_*` / `daikin_uart_*`); Betriebsart, Modus, Heizstab-Stufe und Fehlercode werden auf Deutsch angezeigt
+- Wärmepumpen-Dialog: Warmwasser-Soll wird als Zahl (35–70 °C) gesetzt
+
+### Removed
+- Hydraulik-Seite: Heizstab-Live-Leistung und WW-Ladeprogramm ausgeblendet (liefert die Integration noch nicht)
+
 ## [1.31.13] — 2026-12-05
 
 ### Removed
