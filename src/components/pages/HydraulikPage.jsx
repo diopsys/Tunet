@@ -1,37 +1,35 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
+import { daikinLabel } from '../../config/daikinLabels';
 
 const E = {
-  ta: 'sensor.daikin_heizung_aussentemperatur',
-  fan: 'sensor.daikin_heizung_ventilatordrehzahl',
-  rpm: 'sensor.daikin_heizung_kompressor_drehzahl',
-  amp: 'sensor.daikin_heizung_inv_primary_current',
-  evap: 'sensor.daikin_heizung_temperatur_lamellenw_rmetauscher',
-  eev: 'sensor.daikin_heizung_expansionsventil',
-  hg: 'sensor.daikin_heizung_temperatur_nach_k_ltemittelverdichter',
-  kond: 'sensor.daikin_heizung_temperatur_fl_ssigkeitsleitung',
-  vl: 'sensor.daikin_heizung_vorlauftemeratur_tv',
-  vlbh: 'sensor.daikin_heizung_vorlauftemeratur_tvbh',
-  rl: 'sensor.daikin_heizung_r_cklauftemperatur',
-  vls: 'sensor.daikin_heizung_vorlauf_soll',
-  flow: 'sensor.daikin_3_r_ech2o_seriell_can_durchfluss_uart',
-  bar: 'sensor.daikin_heizung_wasserdruck',
-  bpv: 'sensor.daikin_heizung_bpv',
-  mix: 'sensor.daikin_heizung_dhw_mischer_position',
-  dt: 'sensor.daikin_3_r_ech2o_seriell_can_spreizung_uart',
-  q: 'sensor.daikin_3_r_ech2o_seriell_can_thermische_leistung_uart',
-  p: 'sensor.daikin_heizung_leistung',
-  cop: 'sensor.daikin_heizung_cop',
-  mode: 'sensor.daikin_3_r_ech2o_seriell_can_betriebsart_uart',
-  opMode: 'select.daikin_heizung_betriebsmodus',
-  err: 'sensor.daikin_heizung_fehlercode',
+  ta: 'sensor.daikin_can_aussentemperatur',
+  fan: 'sensor.daikin_uart_ventilatordrehzahl',
+  rpm: 'sensor.daikin_uart_verdichterdrehzahl',
+  amp: 'sensor.daikin_uart_inverter_primarstrom',
+  evap: 'sensor.daikin_uart_temperatur_lamellenwarmetauscher',
+  eev: 'sensor.daikin_uart_expansionsventil',
+  hg: 'sensor.daikin_uart_heissgastemperatur',
+  kond: 'sensor.daikin_uart_temperatur_flussigkeitsleitung',
+  vl: 'sensor.daikin_uart_tv',
+  vlbh: 'sensor.daikin_uart_tvbh',
+  rl: 'sensor.daikin_uart_tr',
+  vls: 'sensor.daikin_can_vorlauf_soll',
+  flow: 'sensor.daikin_uart_durchfluss',
+  bar: 'sensor.daikin_can_wasserdruck',
+  bpv: 'sensor.daikin_can_bypassventil',
+  mix: 'sensor.daikin_can_ww_mischerposition',
+  dt: 'sensor.daikin_uart_spreizung',
+  q: 'sensor.daikin_uart_thermische_leistung',
+  p: 'sensor.daikin_elektrische_leistung',
+  cop: 'sensor.daikin_cop',
+  mode: 'sensor.daikin_uart_betriebsart',
+  opMode: 'select.daikin_can_betriebsmodus',
+  err: 'sensor.daikin_can_fehlercode',
   room: 'sensor.klima_durchschnittliche_temperatur_haus',
-  st: 'sensor.daikin_heizung_dhw_tank_temp',
-  sts: 'select.daikin_heizung_t_ww_soll1',
-  buhPower: 'sensor.daikin_3_r_ech2o_seriell_can_heizstab_speicher_leistung_live',
-  defrost: 'binary_sensor.daikin_heizung_abtauvorgang',
+  st: 'sensor.daikin_uart_warmwassertemperatur',
+  sts: 'number.daikin_can_t_ww_soll_1',
+  defrost: 'binary_sensor.daikin_uart_abtauvorgang',
   defrosts: 'sensor.abtauungen_heute',
-  progStart: 'select.daikin_3_r_ech2o_seriell_can_ww_programm_beginn',
-  progEnd: 'select.daikin_3_r_ech2o_seriell_can_ww_programm_ende',
   kwh: 'sensor.warmepumpe_elektrische_energie_dhw_taglich',
 };
 
@@ -145,22 +143,6 @@ function tempColor(t) {
   return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`;
 }
 
-function parseClock(value) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-
-function programInfo(start, end, now) {
-  const s = parseClock(start);
-  const e = parseClock(end);
-  if (s == null || e == null) return { range: '–', next: '' };
-  const range = `${start}–${end}`;
-  const mins = now.getHours() * 60 + now.getMinutes();
-  if (mins >= s && mins < e) return { range, next: 'läuft gerade' };
-  const until = (s - mins + 1440) % 1440;
-  return { range, next: `nächste Ladung in ${Math.floor(until / 60)} h ${until % 60} min` };
-}
-
 function Tag({ x, y, w, label, value }) {
   return (
     <g className="hyd-tag">
@@ -185,12 +167,7 @@ function Metric({ label, children, wide, text }) {
 }
 
 function HydraulikPage({ entities, isMobile = false }) {
-  const [now, setNow] = useState(() => new Date());
   const layout = LAYOUTS[isMobile ? 'portrait' : 'landscape'];
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(id);
-  }, []);
 
   const raw = (key) => entities?.[E[key]]?.state;
   const num = (key) => {
@@ -204,8 +181,6 @@ function HydraulikPage({ entities, isMobile = false }) {
   const mix = clamp((num('mix') ?? 0) / 100, 0, 1);
   const bp = clamp((num('bpv') ?? 100) / 100, 0, 1);
   const defrost = raw('defrost') === 'on';
-  const buhPower = num('buhPower') ?? 0;
-  const buh = buhPower > 0;
   const waterRuns = flow > 0;
   const refRuns = rpm > 0;
 
@@ -213,18 +188,18 @@ function HydraulikPage({ entities, isMobile = false }) {
   const eevPct = eevRaw != null && eevRaw <= EEV_MAX ? Math.round((eevRaw / EEV_MAX) * 100) : null;
   const storage = num('st');
   const storageSet = num('sts');
-  const modeText = raw('mode') || '–';
-  const errText = raw('err') || '–';
+  const modeRaw = raw('mode');
+  const modeText = daikinLabel(modeRaw) || '–';
+  const errText = daikinLabel(raw('err')) || '–';
   const powerW = num('p');
   const cop = num('cop');
-  const program = programInfo(raw('progStart'), raw('progEnd'), now);
 
   const shares = { all: 1, direct: 1 - mix, tank: mix, fbh: 1 - bp, bypass: bp };
   const stateColor = defrost
     ? 'var(--hyd-ice)'
-    : /warmwasser/i.test(modeText)
+    : modeRaw === 'hot_water' || modeRaw === 'heating_hot_water' || modeRaw === 'cooling_hot_water'
       ? 'var(--hyd-gas)'
-      : /heiz/i.test(modeText)
+      : modeRaw === 'heating'
         ? 'var(--hyd-hot)'
         : 'var(--text-muted)';
 
@@ -373,15 +348,8 @@ function HydraulikPage({ entities, isMobile = false }) {
               <text className="hyd-big" x="84" y="458">{deg(storage)}</text>
               <text className="hyd-lbl" x="84" y="494">Soll</text>
               <text className="hyd-val" x="84" y="514">{deg(storageSet)}</text>
-              <text className="hyd-lbl" x="196" y="494">Heizstab</text>
-              <text className="hyd-val" x="196" y="514" style={buh ? { fill: 'var(--hyd-warn)' } : undefined}>
-                {buh ? `An · ${fmt(buhPower / 1000)} kW` : 'Aus'}
-              </text>
-              <text className="hyd-lbl" x="84" y="550">Ladeprogramm</text>
-              <text className="hyd-val" x="84" y="570">{program.range}</text>
-              <text className="hyd-lbl hyd-lbl-plain" x="84" y="588">{program.next}</text>
-              <text className="hyd-lbl" x="196" y="550">Strom heute</text>
-              <text className="hyd-val" x="196" y="570">{`${fmt(num('kwh'))} kWh`}</text>
+              <text className="hyd-lbl" x="196" y="494">Strom heute</text>
+              <text className="hyd-val" x="196" y="514">{`${fmt(num('kwh'))} kWh`}</text>
             </g>
 
             {/* Heizkreis */}
@@ -399,7 +367,7 @@ function HydraulikPage({ entities, isMobile = false }) {
 
             <g transform={shift(layout.indoor)}>
               {/* Heizstab im Speicher */}
-              <g className={buh ? 'hyd-buh-on' : ''}>
+              <g>
                 <path
                   className="hyd-buh-rod"
                   d="M660 296V330l-7 6 14 8-14 8 14 8-14 8 14 8-14 8 14 8-14 8 14 8-14 8 14 8-7 6V470"
@@ -476,7 +444,7 @@ function HydraulikPage({ entities, isMobile = false }) {
             </span>
           </Metric>
           <Metric label="Modus" wide text>
-            <span className="hyd-state hyd-state-plain">{raw('opMode') || '–'}</span>
+            <span className="hyd-state hyd-state-plain">{daikinLabel(raw('opMode')) || '–'}</span>
           </Metric>
           <Metric label="Therm. Leistung">
             {fmt(num('q'))}

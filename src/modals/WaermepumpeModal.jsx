@@ -4,13 +4,21 @@ import { WAERMEPUMPE_ENTITY_IDS, MODUS_META } from '../components/cards/GenericW
 import { HpsuHydraulicView } from '../components/HpsuHydraulicView';
 import AccessibleModalShell from '../components/ui/AccessibleModalShell';
 import { getHistoryRest, getHistory, getStatistics } from '../services/haClient';
+import { daikinLabel } from '../config/daikinLabels';
 
 const ACCENT = '#fb923c';
 
+// select.* zeigt seine Optionen; number.* (z. B. WW-Soll, Raumsoll) bekommt die Werte min…max in Schritten von step.
 function SelectDropdown({ entityId, entity, onSelect }) {
   if (!entity) return null;
-  const current = entity.state;
-  const options = entity.attributes?.options || [];
+  const isNumber = entityId.startsWith('number.');
+  const { min, max, step, unit_of_measurement: unit } = entity.attributes || {};
+  const numberOptions = [];
+  if (isNumber && Number.isFinite(min) && Number.isFinite(max) && step > 0) {
+    for (let v = min; v <= max + 1e-9; v += step) numberOptions.push(String(Math.round(v * 100) / 100));
+  }
+  const current = isNumber ? String(parseFloat(entity.state)) : entity.state;
+  const options = isNumber ? numberOptions : entity.attributes?.options || [];
 
   return (
     <select
@@ -25,7 +33,7 @@ function SelectDropdown({ entityId, entity, onSelect }) {
     >
       {options.map((opt) => (
         <option key={opt} value={opt} style={{ backgroundColor: 'var(--card-bg)' }}>
-          {opt}
+          {isNumber ? `${opt}${unit ? ` ${unit}` : ''}` : daikinLabel(opt)}
         </option>
       ))}
     </select>
@@ -261,6 +269,10 @@ export default function WaermepumpeModal({
   const str = (id) => e(id)?.state || null;
 
   const selectOption = (entityId, option) => {
+    if (entityId.startsWith('number.')) {
+      callService?.('number', 'set_value', { entity_id: entityId, value: parseFloat(option) });
+      return;
+    }
     callService?.('select', 'select_option', { entity_id: entityId, option });
   };
 
@@ -307,10 +319,12 @@ export default function WaermepumpeModal({
   const octopusPreisVal = parseFloat(e(WAERMEPUMPE_ENTITY_IDS.octopusPreis)?.state);
   const octopusPreisAktuell = Number.isFinite(octopusPreisVal) ? octopusPreisVal : null;
   const kompressorStartStr = str(WAERMEPUMPE_ENTITY_IDS.kompressorStart);
-  const wwSollState = str(WAERMEPUMPE_ENTITY_IDS.wwSoll);
-  const betriebsartState = str(WAERMEPUMPE_ENTITY_IDS.betriebsart);
+  const wwSollVal = val(WAERMEPUMPE_ENTITY_IDS.wwSoll);
+  const wwSollState = wwSollVal != null ? `${wwSollVal.toFixed(0)} °C` : null;
+  const betriebsartRaw = str(WAERMEPUMPE_ENTITY_IDS.betriebsart);
+  const betriebsartState = daikinLabel(betriebsartRaw);
   const heizstabSelectState = str(WAERMEPUMPE_ENTITY_IDS.heizstabSelect);
-  const heizstabLaeuft = heizstabSelectState != null && heizstabSelectState !== 'Aus';
+  const heizstabLaeuft = heizstabSelectState != null && heizstabSelectState !== 'off';
   const heizstabAktivBin = e(WAERMEPUMPE_ENTITY_IDS.heizstabAktiv)?.state === 'on';
   const heizstabEnergieHeuteVal = val(WAERMEPUMPE_ENTITY_IDS.heizstabEnergieTaglich);
   const leistungWwVal = val(WAERMEPUMPE_ENTITY_IDS.leistungWw);
@@ -368,7 +382,7 @@ export default function WaermepumpeModal({
 
   // BOH Kompressor-Laufzeit
   let kompressorLaufzeitMin = 0;
-  const istWWZyklus = betriebsartState === 'Warmwasserbereitung';
+  const istWWZyklus = betriebsartRaw === 'hot_water';
   if (kompressorStartStr && istWWZyklus && kompressorAktiv) {
     const startTs = new Date(kompressorStartStr.replace(' ', 'T')).getTime();
     if (!isNaN(startTs)) {
@@ -853,7 +867,7 @@ export default function WaermepumpeModal({
                   const pillBg = heizstabLaeuft ? 'rgba(74,222,128,0.08)' : isBoh ? 'rgba(56,189,248,0.08)' : 'rgba(251,191,36,0.08)';
                   const pillBorder = heizstabLaeuft ? 'rgba(74,222,128,0.4)' : isBoh ? 'rgba(56,189,248,0.4)' : 'rgba(251,191,36,0.4)';
                   const pillLabel = heizstabLaeuft
-                    ? `Heizstab ${heizstabSelectState}`
+                    ? `Heizstab ${daikinLabel(heizstabSelectState)}`
                     : isBoh
                     ? 'BOH aktiv · Daikin intern'
                     : bohAblaufPhase === 'waiting'
@@ -1056,7 +1070,7 @@ export default function WaermepumpeModal({
                         )}
                         {heizstabSelectState && heizstabLaeuft && (
                           <span className="ml-auto flex items-center gap-1 text-[11px]" style={{ color: '#ef9a9a' }}>
-                            <Zap className="h-3 w-3" />{heizstabSelectState}
+                            <Zap className="h-3 w-3" />{daikinLabel(heizstabSelectState)}
                           </span>
                         )}
                       </div>
