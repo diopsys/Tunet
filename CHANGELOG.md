@@ -1,3 +1,8 @@
+## [1.31.13] — 2026-12-05
+
+### Removed
+- Strompreis-Dialog: Tab „Automatisierung“ mit der Netzladungs-Simulation entfernt (Simulation in HA gelöscht, den Speicher steuert jetzt Sunflow)
+
 ## [1.31.12] — 2026-11-28
 
 ### Changed

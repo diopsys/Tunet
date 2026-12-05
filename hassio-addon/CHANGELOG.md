@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.31.13
+
+### Removed
+- Electricity price dialog: “Automation” tab with the grid-charging simulation removed (simulation was deleted in Home Assistant; Sunflow now controls the battery)
+
 ## 1.31.12
 
 ### Changed
