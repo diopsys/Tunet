@@ -33,7 +33,7 @@ export const PV_ENTITY_IDS = {
   pvToHouseDaily: 'sensor.solar_panel_to_house_daily',
   batteryMaxEnergy: 'sensor.solaredge_b1_maximum_energy',
   // nur im Dialog: Verbraucher im Energiefluss; Speicher-Entladung (leer = aus Bilanz berechnet)
-  heatPumpW: 'sensor.daikin_heizung_leistung',
+  heatPumpW: 'sensor.daikin_elektrische_leistung',
   batteryOutW: null,
   // Gesamtzähler (Liste): Monat/Jahr aus der HA-Statistik, wenn pvMonthly/pvYearly fehlen
   pvTotals: null,

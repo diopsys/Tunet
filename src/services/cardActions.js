@@ -4,22 +4,22 @@ const DEFAULT_HEIZUNG_SETTINGS = {
       name: 'Wärmepumpe',
       kurz: 'WP',
       stufen: [
-        { entity: 'binary_sensor.daikin_heizung_abtauvorgang', label: 'Abtauen' },
+        { entity: 'binary_sensor.daikin_uart_abtauvorgang', label: 'Abtauen' },
         { entity: 'binary_sensor.wp_heizstab_aktiv', label: 'Heizstab' },
-        { entity: 'sensor.daikin_heizung_kompressor_drehzahl', label: 'Verdichter', above: 0 },
+        { entity: 'sensor.daikin_uart_verdichterdrehzahl', label: 'Verdichter', above: 0 },
       ],
-      tempEntity: 'sensor.daikin_heizung_vorlauftemeratur_tv',
+      tempEntity: 'sensor.daikin_uart_tv',
       tempAlways: true,
     },
   ],
   pumpen: [
-    { name: 'Umwälzpumpe', kurz: 'Pumpe', entity: 'sensor.daikin_3_r_ech2o_seriell_can_durchfluss_uart', above: 0 },
+    { name: 'Umwälzpumpe', kurz: 'Pumpe', entity: 'sensor.daikin_uart_durchfluss', above: 0 },
   ],
 };
 
 const DEFAULT_SPEICHER_SETTINGS = {
   name: 'Speicher',
-  schichten: ['sensor.daikin_heizung_dhw_tank_temp'],
+  schichten: ['sensor.daikin_uart_warmwassertemperatur'],
   liter: 500,
   bezug: 12,
   voll: 55,

@@ -1,13 +1,14 @@
 import { memo } from 'react';
 import { Flame } from '../../icons';
 import { getIconComponent } from '../../icons';
+import { daikinLabel } from '../../config/daikinLabels';
 
 export const WAERMEPUMPE_ENTITY_IDS = {
-  kompressor: 'binary_sensor.daikin_heizung_status_kompressor',
-  aussentemp: 'sensor.daikin_heizung_aussentemperatur',
-  vorlauf: 'sensor.daikin_heizung_vorlauftemeratur_tv',
-  ruecklauf: 'sensor.daikin_heizung_r_cklauftemperatur',
-  warmwasser: 'sensor.daikin_heizung_warmwassertemperatur',
+  kompressor: 'binary_sensor.daikin_can_verdichter',
+  aussentemp: 'sensor.daikin_can_aussentemperatur',
+  vorlauf: 'sensor.daikin_uart_tv',
+  ruecklauf: 'sensor.daikin_uart_tr',
+  warmwasser: 'sensor.daikin_can_warmwassertemperatur',
   stromTaglich: 'sensor.warmepumpe_elektrische_energie_taglich',
   waermeTaglich: 'sensor.warmepumpe_thermische_energie_taglich',
   stromMonatlich: 'sensor.warmepumpe_elektrische_energie_monatlich',
@@ -17,11 +18,11 @@ export const WAERMEPUMPE_ENTITY_IDS = {
   heizstabAktiv: 'binary_sensor.wp_heizstab_aktiv',
   heizstabEnergieTaglich: 'sensor.wp_heizstab_energie_taglich',
   heizstabEnergieGesamt: 'sensor.wp_heizstab_energie_gesamt',
-  wwSoll: 'select.daikin_heizung_t_ww_soll1',
-  betriebsmodus: 'select.daikin_heizung_betriebsmodus',
-  heizstabSelect: 'select.daikin_heizung_heizst_be_f_r_pumpen_nach_oktober_2018',
-  betriebsart: 'sensor.daikin_3_r_ech2o_seriell_can_betriebsart_can',
-  raumsoll: 'select.daikin_heizung_raumsoll_1',
+  wwSoll: 'number.daikin_can_t_ww_soll_1',
+  betriebsmodus: 'select.daikin_can_betriebsmodus',
+  heizstabSelect: 'select.daikin_can_heizstabe',
+  betriebsart: 'sensor.daikin_can_betriebsart',
+  raumsoll: 'number.daikin_can_raumsoll_1',
   saison: 'input_select.warmepumpe_saison',
   automationWp: 'automation.pv_wp_steuerung_v2_3_3_phasen_logik_daikin',
   tagesmodus: 'input_select.wp_tagesmodus',
@@ -30,8 +31,8 @@ export const WAERMEPUMPE_ENTITY_IDS = {
   letzterWechsel: 'input_datetime.wp_letzter_wechsel',
   minusPreisBoolean: 'input_boolean.wp_minus_preis_modus_aktiv',
   octopusPreis: 'sensor.octopus_a_c856c4a4_electricity_price',
-  leistungWw: 'number.daikin_heizung_leistung_ww',
-  bohWartezeit: 'number.daikin_heizung_wartezeit_boh',
+  leistungWw: 'number.daikin_can_leistung_ww',
+  bohWartezeit: 'number.daikin_can_wartezeit_boh',
   kuehlung: 'input_boolean.wp_kuhlung_aktiv',
   socSensor: 'sensor.solaredge_b1_state_of_energy',
   pvProduktion: 'sensor.solar_panel_production_w',
@@ -98,7 +99,7 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
     ? 'bg-orange-500'
     : 'bg-[var(--text-muted)]';
 
-  const isWW = betriebsart === 'Warmwasserbereitung';
+  const isWW = betriebsart === 'hot_water';
   const iconColor = !kompressorAktiv && !heizstabAktiv
     ? 'var(--text-muted)'
     : heizstabAktiv && !kompressorAktiv
@@ -114,11 +115,11 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
     ? 'rgba(56,189,248,0.15)'
     : 'rgba(234,88,12,0.1)';
   const BETRIEBSART_SHORT = {
-    'Warmwasserbereitung': 'DHW',
-    'Heizen': 'Heizen',
-    'Kühlen': 'Kühlen',
-    'Bereitschaft': 'Standby',
-    'Abtauen': 'Abtauen',
+    hot_water: 'DHW',
+    heating: 'Heizen',
+    cooling: 'Kühlen',
+    standby: 'Standby',
+    defrosting: 'Abtauen',
   };
   const betriebsartShort = betriebsart
     ? (BETRIEBSART_SHORT[betriebsart] ?? betriebsart)
@@ -143,10 +144,10 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
   const octopusPreisVal = parseFloat(entities?.[WAERMEPUMPE_ENTITY_IDS.octopusPreis]?.state);
   const octopusPreisAktuell = Number.isFinite(octopusPreisVal) ? octopusPreisVal : null;
   const heizstabSelectState = entities?.[WAERMEPUMPE_ENTITY_IDS.heizstabSelect]?.state;
-  const heizstabLaeuft = heizstabSelectState != null && heizstabSelectState !== 'Aus';
+  const heizstabLaeuft = heizstabSelectState != null && heizstabSelectState !== 'off';
   const isMinusPreisVisible = minusPreisAktiv || (octopusPreisAktuell !== null && octopusPreisAktuell < 0);
   // BOH phase: minus-preis active, heizstab off, kompressor in WW → Daikin BOH has taken over
-  const isBohPhase = isMinusPreisVisible && !heizstabLaeuft && kompressorAktiv && betriebsart === 'Warmwasserbereitung';
+  const isBohPhase = isMinusPreisVisible && !heizstabLaeuft && kompressorAktiv && betriebsart === 'hot_water';
   // Target reached: minus-preis active, heizstab off, kompressor not in WW (or WW ≥ 64°C)
   const isMinusPreisPause = isMinusPreisVisible && !heizstabLaeuft && !isBohPhase;
 
@@ -262,7 +263,7 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
                   }}
                 >
                   {heizstabLaeuft
-                    ? `⚡ ${heizstabSelectState}`
+                    ? `⚡ ${daikinLabel(heizstabSelectState)}`
                     : isBohPhase
                     ? '⚡ BOH'
                     : isMinusPreisPause

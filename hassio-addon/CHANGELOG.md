@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.31.14
+
+### Changed
+- Heat pump: switched to the Home Assistant integration “Daikin Heat Pump Control” – card, dialog, hydraulics page and HPSU view use the new entities (`daikin_can_*` / `daikin_uart_*`); operating mode, mode, backup heater stage and error code are shown in German
+- Heat pump dialog: hot water setpoint is set as a number (35–70 °C)
+
+### Removed
+- Hydraulics page: live backup heater power and hot water schedule hidden (not provided by the integration yet)
+
 ## 1.31.13
 
 ### Removed

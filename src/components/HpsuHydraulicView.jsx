@@ -1,41 +1,43 @@
 import { useEffect, useRef } from 'react';
 import hpsuSvgRaw from '../assets/hpsu.svg?raw';
 
+import { daikinLabel } from '../config/daikinLabels';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Value rects: entity → SVG rect, positioning matches card.ts exactly
 const SENSOR_MAP = [
-  { entityId: 'sensor.daikin_heizung_aussentemperatur',                         rectId: 'ta_val',                  offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_expansionsventil',                         rectId: 'eev_val',                 offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_temperatur_fl_ssigkeitsleitung',           rectId: 'kondensat_value',         offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_umwaelzpumpe',                             rectId: 'uwp_value',               offset: 6, fontSize: '56' },
-  { entityId: 'binary_sensor.daikin_heizung_status_kesselpumpe',                rectId: 'circ_pump_rect',          offset: 2, fontSize: '30', binary: true },
-  { entityId: 'sensor.daikin_heizung_durchfluss',                               rectId: 'flow_rate_value',         offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_ruecklauftemperatur_heizung',              rectId: 'return_flow_can_value',   offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_r_cklauftemperatur',                       rectId: 'return_flow_uart_value',  offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_temperatur_lamellenw_rmetauscher',         rectId: 'evaporator_value',        offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_temperatur_nach_k_ltemittelverdichter',    rectId: 'hot_gas_value',           offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_spreizung',                                rectId: 'spread_value',            offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_heizkreis_vorlauf_tv',                     rectId: 'flow_can_value',          offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_vorlauftemeratur_tv',                      rectId: 'flow_uart_value',         offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_vorlauf_soll',                             rectId: 'flow_setpoint_value',     offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_wasserdruck',                              rectId: 'pressure_value',          offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_vorlauftemperatur_heizung_tvbh',           rectId: 'flow_bh_can_value',       offset: 6, fontSize: '56' },
-  { entityId: 'sensor.daikin_heizung_vorlauftemeratur_tvbh',                    rectId: 'flow_bh_uart_value',      offset: 6, fontSize: '56' },
-  { entityId: 'binary_sensor.daikin_heizung_status_kompressor',                 rectId: 'comp_rect',               offset: 2, fontSize: '40', binary: true },
-  { entityId: 'sensor.daikin_heizung_ventilatordrehzahl',                       rectId: 'fan_value',               offset: 6, fontSize: '44' },
-  { entityId: 'sensor.daikin_heizung_kompressor_drehzahl',                      rectId: 'compressor_value',        offset: 6, fontSize: '44' },
-  { entityId: 'sensor.daikin_heizung_warmwassertemperatur',                     rectId: 'storage_value',           offset: 6, fontSize: '56' },
-  { entityId: 'select.daikin_heizung_t_ww_soll1',                              rectId: 'storage_setpoint_value',  offset: 6, fontSize: '56', digits: 0 },
+  { entityId: 'sensor.daikin_can_aussentemperatur',                         rectId: 'ta_val',                  offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_expansionsventil',                         rectId: 'eev_val',                 offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_temperatur_flussigkeitsleitung',           rectId: 'kondensat_value',         offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_umwalzpumpe',                             rectId: 'uwp_value',               offset: 6, fontSize: '56' },
+  { entityId: 'binary_sensor.daikin_can_kesselpumpe',                rectId: 'circ_pump_rect',          offset: 2, fontSize: '30', binary: true },
+  { entityId: 'sensor.daikin_can_durchfluss',                               rectId: 'flow_rate_value',         offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_tr',              rectId: 'return_flow_can_value',   offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_tr',                       rectId: 'return_flow_uart_value',  offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_temperatur_lamellenwarmetauscher',         rectId: 'evaporator_value',        offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_heissgastemperatur',    rectId: 'hot_gas_value',           offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_spreizung',                                rectId: 'spread_value',            offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_tv',                     rectId: 'flow_can_value',          offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_tv',                      rectId: 'flow_uart_value',         offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_vorlauf_soll',                             rectId: 'flow_setpoint_value',     offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_wasserdruck',                              rectId: 'pressure_value',          offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_can_tvbh',           rectId: 'flow_bh_can_value',       offset: 6, fontSize: '56' },
+  { entityId: 'sensor.daikin_uart_tvbh',                    rectId: 'flow_bh_uart_value',      offset: 6, fontSize: '56' },
+  { entityId: 'binary_sensor.daikin_can_verdichter',                 rectId: 'comp_rect',               offset: 2, fontSize: '40', binary: true },
+  { entityId: 'sensor.daikin_uart_ventilatordrehzahl',                       rectId: 'fan_value',               offset: 6, fontSize: '44' },
+  { entityId: 'sensor.daikin_uart_verdichterdrehzahl',                      rectId: 'compressor_value',        offset: 6, fontSize: '44' },
+  { entityId: 'sensor.daikin_can_warmwassertemperatur',                     rectId: 'storage_value',           offset: 6, fontSize: '56' },
+  { entityId: 'number.daikin_can_t_ww_soll_1',                              rectId: 'storage_setpoint_value',  offset: 6, fontSize: '56', digits: 0 },
   { entityId: 'binary_sensor.wp_heizstab_aktiv',                                rectId: 'buh_info_value',          offset: 6, fontSize: '56', binary: true },
-  { entityId: 'sensor.daikin_heizung_dhw_mischer_position',                     rectId: 'dhw_mixer_value',         offset: 6, fontSize: '40' },
-  { entityId: 'sensor.daikin_heizung_bpv',                                      rectId: 'bypass_value',            offset: 6, fontSize: '40' },
-  { entityId: 'sensor.daikin_heizung_fehlercode',                               rectId: 'fehlercode_value',        offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Fehlercode: ' },
-  { entityId: 'select.daikin_heizung_betriebsmodus',                            rectId: 'betriebsmodus_value',     offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Modus: ' },
-  { entityId: 'sensor.daikin_3_r_ech2o_seriell_can_betriebsart_can',           rectId: 'betriebsart_value',       offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Betriebsart: ', shorten: true },
-  { entityId: 'sensor.daikin_3_r_ech2o_seriell_can_thermische_leistung_uart',   rectId: 'therm_leistung_value',    offset: 6, fontSize: '40', align: 'left', digits: 1,   prefix: 'Therm. Leistung: ' },
-  { entityId: 'sensor.daikin_heizung_leistung',                                 rectId: 'el_power_value',          offset: 6, fontSize: '40', align: 'left', digits: 1,   prefix: 'Elektr. Leistung: ' },
-  { entityId: 'sensor.daikin_heizung_cop',                                      rectId: 'cop_value',               offset: 6, fontSize: '40', align: 'left', digits: 2,   prefix: 'COP: ' },
+  { entityId: 'sensor.daikin_can_ww_mischerposition',                     rectId: 'dhw_mixer_value',         offset: 6, fontSize: '40' },
+  { entityId: 'sensor.daikin_can_bypassventil',                                      rectId: 'bypass_value',            offset: 6, fontSize: '40' },
+  { entityId: 'sensor.daikin_can_fehlercode',                               rectId: 'fehlercode_value',        offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Fehlercode: ' },
+  { entityId: 'select.daikin_can_betriebsmodus',                            rectId: 'betriebsmodus_value',     offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Modus: ' },
+  { entityId: 'sensor.daikin_can_betriebsart',           rectId: 'betriebsart_value',       offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Betriebsart: ', shorten: true },
+  { entityId: 'sensor.daikin_uart_thermische_leistung',   rectId: 'therm_leistung_value',    offset: 6, fontSize: '40', align: 'left', digits: 1,   prefix: 'Therm. Leistung: ' },
+  { entityId: 'sensor.daikin_elektrische_leistung',                                 rectId: 'el_power_value',          offset: 6, fontSize: '40', align: 'left', digits: 1,   prefix: 'Elektr. Leistung: ' },
+  { entityId: 'sensor.daikin_cop',                                      rectId: 'cop_value',               offset: 6, fontSize: '40', align: 'left', digits: 2,   prefix: 'COP: ' },
   { entityId: 'sensor.klima_durchschnittliche_temperatur_haus',                 rectId: 't_room_is_value',         offset: 6, fontSize: '40', align: 'left', digits: 1,   prefix: 'Raum-Ist: ' },
 ];
 
@@ -64,7 +66,9 @@ const LABEL_MAP = [
 
 // card.ts shortens this in SVG display
 const BETRIEBSART_SHORT = {
-  'Warmwasserbereitung': 'Warmwasser',
+  hot_water: 'Warmwasser',
+  heating_hot_water: 'Heizen + WW',
+  cooling_hot_water: 'Kühlen + WW',
 };
 
 // Mirrors card.ts formatNumber: locale-aware decimal, unit_of_measurement appended
@@ -88,7 +92,7 @@ function formatState(entity, cfg) {
     return { text: on ? 'An' : 'Aus', fill: on ? 'yellow' : 'silver' };
   }
   if (cfg.text) {
-    const raw = cfg.shorten ? (BETRIEBSART_SHORT[entity.state] ?? entity.state) : entity.state;
+    const raw = (cfg.shorten && BETRIEBSART_SHORT[entity.state]) || daikinLabel(entity.state);
     const text = cfg.prefix ? cfg.prefix + raw : raw;
     return { text, fill: 'silver' };
   }
@@ -203,9 +207,9 @@ export function HpsuHydraulicView({ entities }) {
     if (!svgEl) return;
 
     // Flow-dependent arrow opacity (mirrors card.ts updateOpacity exactly)
-    const flowRate = parseFloat(entities?.['sensor.daikin_heizung_durchfluss']?.state) || 0;
-    const mischerPct = parseFloat(entities?.['sensor.daikin_heizung_dhw_mischer_position']?.state) || 0;
-    const bpvPct = parseFloat(entities?.['sensor.daikin_heizung_bpv']?.state) || 0;
+    const flowRate = parseFloat(entities?.['sensor.daikin_can_durchfluss']?.state) || 0;
+    const mischerPct = parseFloat(entities?.['sensor.daikin_can_ww_mischerposition']?.state) || 0;
+    const bpvPct = parseFloat(entities?.['sensor.daikin_can_bypassventil']?.state) || 0;
 
     const dhwOpen   = svgEl.getElementById('dhw-open-arrows');
     const dhwClosed = svgEl.getElementById('dhw-closed-arrows');
@@ -222,7 +226,7 @@ export function HpsuHydraulicView({ entities }) {
     }
 
     // Pressure equalization arrow fill (mirrors card.ts updateLabels)
-    const pressEq = entities?.['binary_sensor.daikin_heizung_druckausgleich'];
+    const pressEq = entities?.['binary_sensor.daikin_uart_druckausgleich'];
     const eevColor = pressEq?.state === 'on' ? '#00ff0080' : '#7f7f7f';
     svgEl.getElementById('eev_arrow_left')?.setAttribute('fill', eevColor);
     svgEl.getElementById('eev_arrow_right')?.setAttribute('fill', eevColor);
