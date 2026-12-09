@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.31.15
+
+### Changed
+- Heat pump: adapted to Daikin Heat Pump Control 2026.12.11 – thermal power and temperature spread come from the integration's new “Heat Pump” device (`sensor.daikin_can_thermische_leistung` / `sensor.daikin_can_spreizung`, calculated from the UART sensors)
+- HPSU view: circulation pump shows on/off via `binary_sensor.daikin_uart_wasserpumpe` (the ECH₂O reports wrong CAN pump values, the integration removed them)
+
+### Removed
+- HPSU view: duplicate CAN values for flow, return and flow BH (disabled by the integration, same sensors as UART)
+
 ## 1.31.14
 
 ### Changed

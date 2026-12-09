@@ -1,3 +1,12 @@
+## [1.31.15] — 2026-12-08
+
+### Changed
+- Wärmepumpe: an Daikin Heat Pump Control 2026.12.11 angepasst – thermische Leistung und Spreizung kommen vom neuen Gerät „Wärmepumpe“ der Integration (`sensor.daikin_can_thermische_leistung` / `sensor.daikin_can_spreizung`, gerechnet mit den UART-Fühlern)
+- HPSU-Ansicht: Umwälzpumpe zeigt An/Aus über `binary_sensor.daikin_uart_wasserpumpe` (die CAN-Pumpenwerte meldet die ECH₂O falsch, die Integration hat sie entfernt)
+
+### Removed
+- HPSU-Ansicht: doppelte CAN-Werte für Vorlauf, Rücklauf und Vorlauf BH (die Integration deaktiviert sie, es sind dieselben Fühler wie bei UART)
+
 ## [1.31.14] — 2026-12-05
 
 ### Changed
