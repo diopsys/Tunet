@@ -1,3 +1,15 @@
+## [1.31.16] — 2026-12-11
+
+### Added
+- Hydraulik-Seite: Heizstab live (mit Animation) und WW-Ladeprogramm wieder eingeblendet – die Leistung kommt aus dem Heizstab-Register C0F9 (Daikin Heat Pump Control 2026.12.15), das Programm aus `binary_sensor.daikin_can_zeitprogramm_warmwasser_1` inkl. „läuft gerade“ / „nächste Ladung in …“
+
+### Changed
+- Wärmepumpen-Dialog und -Karte: Heizstab-Leistung aus dem Register in kW (`sensor.wp_heizstab_leistung_geschatzt`), „Heute“ aus dem neuen genauen Tageszähler `sensor.wp_heizstab_energie_register_taglich`
+- HPSU-Ansicht: Heizstab-Feld zeigt die Leistung (z. B. 3,0 kW) statt nur An/Aus
+
+### Removed
+- Wärmepumpen-Dialog und -Karte: Auswahl „Heizstäbe“ (die Integration hat das Select in 2026.12.15 entfernt) sowie zwei nicht mehr vorhandene Heizstab-Entities
+
 ## [1.31.15] — 2026-12-08
 
 ### Changed

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.31.16
+
+### Added
+- Hydraulics page: live backup heater (with animation) and hot water charging program are shown again – power comes from the backup heater register C0F9 (Daikin Heat Pump Control 2026.12.15), the program from `binary_sensor.daikin_can_zeitprogramm_warmwasser_1` incl. “running now” / “next charge in …”
+
+### Changed
+- Heat pump dialog and card: backup heater power from the register in kW (`sensor.wp_heizstab_leistung_geschatzt`), “today” from the new accurate daily meter `sensor.wp_heizstab_energie_register_taglich`
+- HPSU view: backup heater box shows the power (e.g. 3.0 kW) instead of on/off only
+
+### Removed
+- Heat pump dialog and card: “Backup heaters” select (removed by the integration in 2026.12.15) and two backup heater entities that no longer exist
+
 ## 1.31.15
 
 ### Changed

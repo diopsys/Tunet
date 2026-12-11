@@ -26,7 +26,7 @@ const SENSOR_MAP = [
   { entityId: 'sensor.daikin_uart_verdichterdrehzahl',                      rectId: 'compressor_value',        offset: 6, fontSize: '44' },
   { entityId: 'sensor.daikin_can_warmwassertemperatur',                     rectId: 'storage_value',           offset: 6, fontSize: '56' },
   { entityId: 'number.daikin_can_t_ww_soll_1',                              rectId: 'storage_setpoint_value',  offset: 6, fontSize: '56', digits: 0 },
-  { entityId: 'binary_sensor.wp_heizstab_aktiv',                                rectId: 'buh_info_value',          offset: 6, fontSize: '56', binary: true },
+  { entityId: 'sensor.daikin_can_heizstab_leistung',                         rectId: 'buh_info_value',          offset: 6, fontSize: '56', digits: 1 },
   { entityId: 'sensor.daikin_can_ww_mischerposition',                     rectId: 'dhw_mixer_value',         offset: 6, fontSize: '40' },
   { entityId: 'sensor.daikin_can_bypassventil',                                      rectId: 'bypass_value',            offset: 6, fontSize: '40' },
   { entityId: 'sensor.daikin_can_fehlercode',                               rectId: 'fehlercode_value',        offset: 6, fontSize: '40', align: 'left', text: true,   prefix: 'Fehlercode: ' },

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { daikinLabel } from '../../config/daikinLabels';
 
 const E = {
@@ -31,6 +31,10 @@ const E = {
   defrost: 'binary_sensor.daikin_uart_abtauvorgang',
   defrosts: 'sensor.abtauungen_heute',
   kwh: 'sensor.warmepumpe_elektrische_energie_dhw_taglich',
+  // Register C0F9 über Helfer in W (Daikin Heat Pump Control ≥ 2026.12.15)
+  buhPower: 'sensor.wp_heizstab_leistung_geschatzt',
+  // Wochenprogramm als Attribute monday … sunday: ["11:00–19:00", null, null]
+  program: 'binary_sensor.daikin_can_zeitprogramm_warmwasser_1',
 };
 
 // 450 pulses = fully open (parking position); larger values are ESP read glitches
@@ -143,6 +147,41 @@ function tempColor(t) {
   return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`;
 }
 
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+function parseClock(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || '').trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function dayPeriods(attrs, day) {
+  const list = Array.isArray(attrs?.[WEEKDAYS[day]]) ? attrs[WEEKDAYS[day]] : [];
+  return list
+    .filter(Boolean)
+    .map((text) => {
+      const [start, end] = String(text).split(/[–-]/);
+      return { text, s: parseClock(start), e: parseClock(end) };
+    })
+    .filter((p) => p.s != null && p.e != null);
+}
+
+function programInfo(attrs, now) {
+  const today = dayPeriods(attrs, now.getDay());
+  if (!attrs) return { range: '–', next: '' };
+  const range = today.length ? today.map((p) => p.text).join(', ') : 'heute keine';
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (today.some((p) => mins >= p.s && mins < p.e)) return { range, next: 'läuft gerade' };
+  let until = null;
+  for (let d = 0; d < 7 && until == null; d += 1) {
+    const starts = dayPeriods(attrs, (now.getDay() + d) % 7)
+      .map((p) => p.s + d * 1440 - mins)
+      .filter((m) => m > 0);
+    if (starts.length) until = Math.min(...starts);
+  }
+  if (until == null) return { range, next: '' };
+  return { range, next: `nächste Ladung in ${Math.floor(until / 60)} h ${until % 60} min` };
+}
+
 function Tag({ x, y, w, label, value }) {
   return (
     <g className="hyd-tag">
@@ -167,7 +206,12 @@ function Metric({ label, children, wide, text }) {
 }
 
 function HydraulikPage({ entities, isMobile = false }) {
+  const [now, setNow] = useState(() => new Date());
   const layout = LAYOUTS[isMobile ? 'portrait' : 'landscape'];
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const raw = (key) => entities?.[E[key]]?.state;
   const num = (key) => {
@@ -181,6 +225,8 @@ function HydraulikPage({ entities, isMobile = false }) {
   const mix = clamp((num('mix') ?? 0) / 100, 0, 1);
   const bp = clamp((num('bpv') ?? 100) / 100, 0, 1);
   const defrost = raw('defrost') === 'on';
+  const buhPower = num('buhPower') ?? 0;
+  const buh = buhPower > 0;
   const waterRuns = flow > 0;
   const refRuns = rpm > 0;
 
@@ -193,6 +239,7 @@ function HydraulikPage({ entities, isMobile = false }) {
   const errText = daikinLabel(raw('err')) || '–';
   const powerW = num('p');
   const cop = num('cop');
+  const program = programInfo(entities?.[E.program]?.attributes, now);
 
   const shares = { all: 1, direct: 1 - mix, tank: mix, fbh: 1 - bp, bypass: bp };
   const stateColor = defrost
@@ -348,8 +395,15 @@ function HydraulikPage({ entities, isMobile = false }) {
               <text className="hyd-big" x="84" y="458">{deg(storage)}</text>
               <text className="hyd-lbl" x="84" y="494">Soll</text>
               <text className="hyd-val" x="84" y="514">{deg(storageSet)}</text>
-              <text className="hyd-lbl" x="196" y="494">Strom heute</text>
-              <text className="hyd-val" x="196" y="514">{`${fmt(num('kwh'))} kWh`}</text>
+              <text className="hyd-lbl" x="196" y="494">Heizstab</text>
+              <text className="hyd-val" x="196" y="514" style={buh ? { fill: 'var(--hyd-warn)' } : undefined}>
+                {buh ? `An · ${fmt(buhPower / 1000)} kW` : 'Aus'}
+              </text>
+              <text className="hyd-lbl" x="84" y="550">Ladeprogramm</text>
+              <text className="hyd-val" x="84" y="570">{program.range}</text>
+              <text className="hyd-lbl hyd-lbl-plain" x="84" y="588">{program.next}</text>
+              <text className="hyd-lbl" x="196" y="550">Strom heute</text>
+              <text className="hyd-val" x="196" y="570">{`${fmt(num('kwh'))} kWh`}</text>
             </g>
 
             {/* Heizkreis */}
@@ -367,7 +421,7 @@ function HydraulikPage({ entities, isMobile = false }) {
 
             <g transform={shift(layout.indoor)}>
               {/* Heizstab im Speicher */}
-              <g>
+              <g className={buh ? 'hyd-buh-on' : ''}>
                 <path
                   className="hyd-buh-rod"
                   d="M660 296V330l-7 6 14 8-14 8 14 8-14 8 14 8-14 8 14 8-14 8 14 8-14 8 14 8-7 6V470"

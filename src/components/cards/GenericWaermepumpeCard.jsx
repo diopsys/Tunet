@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { Flame } from '../../icons';
 import { getIconComponent } from '../../icons';
-import { daikinLabel } from '../../config/daikinLabels';
 
 export const WAERMEPUMPE_ENTITY_IDS = {
   kompressor: 'binary_sensor.daikin_can_verdichter',
@@ -13,14 +12,12 @@ export const WAERMEPUMPE_ENTITY_IDS = {
   waermeTaglich: 'sensor.warmepumpe_thermische_energie_taglich',
   stromMonatlich: 'sensor.warmepumpe_elektrische_energie_monatlich',
   waermeMonatlich: 'sensor.warmepumpe_thermische_energie_monatlich',
-  heizstab: 'input_number.warmepumpe_heizstab',
-  heizstabTaglich: 'sensor.warmepumpe_heizstab_verbrauch_taglich',
+  heizstab: 'sensor.wp_heizstab_leistung_geschatzt',
   heizstabAktiv: 'binary_sensor.wp_heizstab_aktiv',
-  heizstabEnergieTaglich: 'sensor.wp_heizstab_energie_taglich',
+  heizstabEnergieTaglich: 'sensor.wp_heizstab_energie_register_taglich',
   heizstabEnergieGesamt: 'sensor.wp_heizstab_energie_gesamt',
   wwSoll: 'number.daikin_can_t_ww_soll_1',
   betriebsmodus: 'select.daikin_can_betriebsmodus',
-  heizstabSelect: 'select.daikin_can_heizstabe',
   betriebsart: 'sensor.daikin_can_betriebsart',
   raumsoll: 'number.daikin_can_raumsoll_1',
   saison: 'input_select.warmepumpe_saison',
@@ -143,8 +140,8 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
 
   const octopusPreisVal = parseFloat(entities?.[WAERMEPUMPE_ENTITY_IDS.octopusPreis]?.state);
   const octopusPreisAktuell = Number.isFinite(octopusPreisVal) ? octopusPreisVal : null;
-  const heizstabSelectState = entities?.[WAERMEPUMPE_ENTITY_IDS.heizstabSelect]?.state;
-  const heizstabLaeuft = heizstabSelectState != null && heizstabSelectState !== 'off';
+  const heizstabW = parseFloat(entities?.[WAERMEPUMPE_ENTITY_IDS.heizstab]?.state);
+  const heizstabLaeuft = heizstabAktiv || (Number.isFinite(heizstabW) && heizstabW > 0);
   const isMinusPreisVisible = minusPreisAktiv || (octopusPreisAktuell !== null && octopusPreisAktuell < 0);
   // BOH phase: minus-preis active, heizstab off, kompressor in WW → Daikin BOH has taken over
   const isBohPhase = isMinusPreisVisible && !heizstabLaeuft && kompressorAktiv && betriebsart === 'hot_water';
@@ -263,7 +260,7 @@ const GenericWaermepumpeCard = memo(function GenericWaermepumpeCard({
                   }}
                 >
                   {heizstabLaeuft
-                    ? `⚡ ${daikinLabel(heizstabSelectState)}`
+                    ? `⚡ ${Number.isFinite(heizstabW) && heizstabW > 0 ? `${(heizstabW / 1000).toFixed(1)} kW` : 'Heizstab'}`
                     : isBohPhase
                     ? '⚡ BOH'
                     : isMinusPreisPause
