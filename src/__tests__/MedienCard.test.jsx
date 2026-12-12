@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import MedienCard, { beideZonenAktionen, medienModus, nacheinander, playAktionen, quelleAktiv, quellenAktionen, resolveMedienConfig } from '../components/cards/MedienCard';
+import MedienCard, { beideZonenAktionen, hauptAufPlayer, medienModus, nacheinander, playAktionen, quelleAktiv, quellenAktionen, resolveMedienConfig, WARTEN, ZONE_ANLAUF_MS } from '../components/cards/MedienCard';
 
 const medien = {
   zone: 'media_player.zone2',
@@ -152,9 +152,27 @@ describe('Medien-Kachel', () => {
     expect(playAktionen(cfg, { 'media_player.zone2': { state: 'off' } })).toEqual([
       ['media_player', 'turn_on', { entity_id: 'media_player.zone2' }],
       ['media_player', 'select_source', { entity_id: 'media_player.zone2', source: 'HEOS Music' }],
+      [WARTEN, null, { ms: ZONE_ANLAUF_MS }],
       ['media_player', 'media_play_pause', { entity_id: 'media_player.ma' }],
     ]);
     expect(playAktionen(cfg, entities)).toEqual([['media_player', 'media_play_pause', { entity_id: 'media_player.ma' }]]);
+  });
+
+  it('does not start the room when the main zone already plays the player input', async () => {
+    const cfg = resolveMedienConfig({ medien: { ...medien, tv: { entity: 'media_player.tv', surround: 'media_player.surround' }, musik: { zoneQuelle: 'HEOS Music' } } });
+    expect(cfg.tv.surroundName).toBe('Surround');
+    const mit = (source) => ({ 'media_player.zone2': { state: 'off' }, 'media_player.surround': { state: 'on', attributes: { source } } });
+    expect(hauptAufPlayer(cfg, mit('NET'))).toBe(true);
+    expect(hauptAufPlayer(cfg, mit('TV Audio'))).toBe(false);
+    expect(playAktionen(cfg, mit('NET'))).toEqual([['media_player', 'media_play_pause', { entity_id: 'media_player.ma' }]]);
+    // Surround im Fernsehbetrieb → wie bisher der Raum
+    expect(playAktionen(cfg, mit('TV Audio'))[0]).toEqual(['media_player', 'turn_on', { entity_id: 'media_player.zone2' }]);
+  });
+
+  it('waits in nacheinander without calling a service', async () => {
+    const callService = vi.fn();
+    await nacheinander(callService, [['a', 'b', {}], [WARTEN, null, { ms: 1 }], ['c', 'd', {}]]);
+    expect(callService.mock.calls.map(([d]) => d)).toEqual(['a', 'c']);
   });
 
   it('copies the running zone source to the other zone', async () => {

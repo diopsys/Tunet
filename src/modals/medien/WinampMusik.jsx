@@ -250,43 +250,52 @@ function Fader({ name, entityId, entities, lautSetzen }) {
   );
 }
 
-// Zonen: Quellen des Raums, „Beide Zonen“ und die Lautstärken als Equalizer-Regler
+// Zonen: Quellen des Raums, Raum (Zone 2) und Surround (Hauptzone) getrennt ein/aus, „Beide Zonen“
+// und die Lautstärken als Equalizer-Regler
 function ZonenFenster({ config, entities, ruf, lautSetzen }) {
   const zone = config.zone ? entities[config.zone] : null;
   if (!zone) return null;
   const haupt = config.tv?.surround;
-  const quellen = (config.quellen || []).filter((q) => q.source || q.aus);
-  const beideAn = haupt && istAn(zone) && istAn(entities[haupt]);
-  const hauptZuerst = Boolean(config.tv && (istAn(entities[config.tv.entity]) || istAn(entities[config.tv.sat?.entity])));
-  // Hauptzone getrennt ein- und ausschalten; beim Einschalten übernimmt sie die Quelle des Raums
+  const raumName = config.name || 'Raum';
+  const hauptName = config.tv?.surroundName || 'Surround';
+  const quellen = (config.quellen || []).filter((q) => q.source);
+  const raumAn = istAn(zone);
   const hauptAn = Boolean(haupt) && istAn(entities[haupt]);
-  const hauptSchalten = () => ruf(hauptAn
-    ? [['media_player', 'turn_off', { entity_id: haupt }]]
-    : istAn(zone) ? beideZonenAktionen(config.zone, haupt, entities, hauptZuerst) : [['media_player', 'turn_on', { entity_id: haupt }]]);
-  const quelle = (q) => (q.aus
-    ? ruf([['media_player', 'turn_off', { entity_id: config.zone }]])
-    : ruf([['media_player', 'turn_on', { entity_id: config.zone }], ['media_player', 'select_source', { entity_id: config.zone, source: q.source }]]));
+  const beideAn = raumAn && hauptAn;
+  const hauptZuerst = Boolean(config.tv && (istAn(entities[config.tv.entity]) || istAn(entities[config.tv.sat?.entity])));
+  const aus = (id) => [['media_player', 'turn_off', { entity_id: id }]];
+  // Einschalten: läuft die andere Zone, deren Quelle übernehmen; sonst der Raum auf den Player-Eingang
+  const raumSchalten = () => ruf(raumAn ? aus(config.zone)
+    : hauptAn ? beideZonenAktionen(config.zone, haupt, entities, hauptZuerst)
+    : [['media_player', 'turn_on', { entity_id: config.zone }],
+      ...(config.musik?.zoneQuelle ? [['media_player', 'select_source', { entity_id: config.zone, source: config.musik.zoneQuelle }]] : [])]);
+  const hauptSchalten = () => ruf(hauptAn ? aus(haupt)
+    : raumAn ? beideZonenAktionen(config.zone, haupt, entities, hauptZuerst)
+    : [['media_player', 'turn_on', { entity_id: haupt }]]);
+  const quelle = (q) => ruf([['media_player', 'turn_on', { entity_id: config.zone }], ['media_player', 'select_source', { entity_id: config.zone, source: q.source }]]);
   return (
     <Fenster titel="Zonen" className="wa-raum">
       <div className="wa-raum-innen">
         <div className="wa-raum-quellen">
-          <div className="wa-knopfreihe">
-            {quellen.map((q) => (
-              <Knopf key={q.name} led aktiv={q.aus ? !istAn(zone) : istAn(zone) && zone.attributes?.source === q.source} onClick={() => quelle(q)}>{q.name}</Knopf>
-            ))}
-          </div>
-          {haupt && (
+          {quellen.length > 0 && (
             <div className="wa-knopfreihe">
-              <Knopf led aktiv={hauptAn} onClick={hauptSchalten}>Hauptzone</Knopf>
-              <Knopf led aktiv={beideAn} disabled={!istAn(zone) && !istAn(entities[haupt])} onClick={() => ruf(beideZonenAktionen(config.zone, haupt, entities, hauptZuerst))}>Beide Zonen</Knopf>
+              {quellen.map((q) => (
+                <Knopf key={q.name} led aktiv={raumAn && zone.attributes?.source === q.source} onClick={() => quelle(q)}>{q.name}</Knopf>
+              ))}
             </div>
           )}
-          <div className="wa-lcd wa-hinweis">{istAn(zone) ? `${config.name || 'Raum'}: ${zone.attributes?.source || 'an'}`
-            : `${config.name || 'Raum'}: aus`}
-            {haupt ? ` · Hauptzone: ${hauptAn ? entities[haupt].attributes?.source || 'an' : 'aus'}` : ''}</div>
+          <div className="wa-knopfreihe">
+            <Knopf led aktiv={raumAn} onClick={raumSchalten}>{raumName}</Knopf>
+            {haupt && <Knopf led aktiv={hauptAn} onClick={hauptSchalten}>{hauptName}</Knopf>}
+            {haupt && <Knopf led aktiv={beideAn} disabled={!raumAn && !hauptAn} onClick={() => ruf(beideZonenAktionen(config.zone, haupt, entities, hauptZuerst))}>Beide Zonen</Knopf>}
+          </div>
+          <div className="wa-lcd wa-hinweis">
+            {`${raumName}: ${raumAn ? zone.attributes?.source || 'an' : 'aus'}`}
+            {haupt ? ` · ${hauptName}: ${hauptAn ? entities[haupt].attributes?.source || 'an' : 'aus'}` : ''}
+          </div>
         </div>
-        <Fader name={config.name || 'Raum'} entityId={config.zone} entities={entities} lautSetzen={lautSetzen} />
-        {haupt && <Fader name="Haupt" entityId={haupt} entities={entities} lautSetzen={lautSetzen} />}
+        <Fader name={raumName} entityId={config.zone} entities={entities} lautSetzen={lautSetzen} />
+        {haupt && <Fader name={hauptName} entityId={haupt} entities={entities} lautSetzen={lautSetzen} />}
       </div>
     </Fenster>
   );

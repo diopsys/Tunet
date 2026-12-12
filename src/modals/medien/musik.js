@@ -4,6 +4,7 @@
  *   quelle 'spotify' (SpotifyPlus, Spotify Connect) oder 'ma' (Music Assistant, z. B. NAS).
  * Aktionen sind Listen [domain, service, data] – die Kachel ruft sie der Reihe nach auf.
  */
+import { hauptAufPlayer, zoneWecken } from '../../components/cards/MedienCard';
 
 export const istSpotifyUri = (uri) => /^spotify/.test(uri || '');
 
@@ -131,7 +132,8 @@ const HEOS = ['NET', 'HEOS Music'];
 const gleicheQuelle = (a, b) => a === b || (HEOS.includes(a) && HEOS.includes(b));
 
 /**
- * Raum einschalten und auf den Eingang des Players stellen (HEOS), damit nicht die Hauptzone angeht.
+ * Raum einschalten und auf den Eingang des Players stellen (HEOS), damit nicht die Hauptzone angeht –
+ * außer der Raum ist aus und die Hauptzone (Surround) läuft schon auf diesem Eingang.
  * Läuft der Raum schon auf diesem Eingang, nichts tun: Einschalten und Quellenwahl dauern am
  * Receiver mehrere Sekunden und verzögern sonst jeden Start.
  */
@@ -139,10 +141,9 @@ export function raumAktionen(config, entities) {
   if (!config?.zone || !config.musik?.zoneQuelle) return [];
   const zone = entities?.[config.zone];
   if (zone && zone.state === 'on' && gleicheQuelle(zone.attributes?.source, config.musik.zoneQuelle)) return [];
-  return [
-    ['media_player', 'turn_on', { entity_id: config.zone }],
-    ['media_player', 'select_source', { entity_id: config.zone, source: config.musik.zoneQuelle }],
-  ];
+  // Raum aus, Surround spielt schon Musik (nicht Fernsehen) → dort spielen, Raum bleibt aus
+  if (zone?.state !== 'on' && hauptAufPlayer(config, entities)) return [];
+  return zoneWecken(config.zone, config.musik.zoneQuelle);
 }
 
 const nurTitel = (items) => items.filter((t) => !t.media_type || t.media_type === 'track');

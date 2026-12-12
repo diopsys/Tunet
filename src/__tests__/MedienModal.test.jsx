@@ -138,8 +138,9 @@ describe('Medien-Fenster', () => {
     const items = [{ uri: 'library://track/1', name: 'Eins' }];
     const zone = (state, source) => ({ 'media_player.zone2': { state, attributes: { source } } });
     const dienste = (ents) => maAbspielen(medien, items, 0, ents).map(([, s]) => s);
-    expect(dienste(zone('off'))).toEqual(['turn_on', 'select_source', 'play_media']);
-    expect(dienste(zone('on', 'Phono'))).toEqual(['turn_on', 'select_source', 'play_media']);
+    // nach dem Umschalten warten, bis der Receiver den Player annimmt
+    expect(dienste(zone('off'))).toEqual(['turn_on', 'select_source', null, 'play_media']);
+    expect(dienste(zone('on', 'Phono'))).toEqual(['turn_on', 'select_source', null, 'play_media']);
     expect(dienste(zone('on', 'HEOS Music'))).toEqual(['play_media']);
     // HEOS heißt in der Hauptzone „NET“ – derselbe Eingang
     expect(dienste(zone('on', 'NET'))).toEqual(['play_media']);

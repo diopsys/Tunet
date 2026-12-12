@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { eintippenIndex, interpretenText, maTitel } from '../modals/medien/musik';
+import { WARTEN, ZONE_ANLAUF_MS } from '../components/cards/MedienCard';
+import { eintippenIndex, interpretenText, maTitel, raumAktionen } from '../modals/medien/musik';
 
 describe('interpretenText', () => {
   it('names the album artists first and the others as guests', () => {
@@ -54,5 +55,18 @@ describe('eintippenIndex', () => {
 
   it('ignores accents', () => {
     expect(eintippenIndex(liste, 'a', 0)).toBe(4);
+  });
+});
+
+describe('raumAktionen', () => {
+  const config = { zone: 'z2', tv: { entity: 'tv', surround: 'z1' }, musik: { zoneQuelle: 'HEOS Music' } };
+  const an = [['media_player', 'turn_on', { entity_id: 'z2' }], ['media_player', 'select_source', { entity_id: 'z2', source: 'HEOS Music' }], [WARTEN, null, { ms: ZONE_ANLAUF_MS }]];
+  it('starts the room when no zone runs or the main zone shows TV', () => {
+    expect(raumAktionen(config, { z2: { state: 'off' }, z1: { state: 'off' } })).toEqual(an);
+    expect(raumAktionen(config, { z2: { state: 'off' }, z1: { state: 'on', attributes: { source: 'TV Audio' } } })).toEqual(an);
+  });
+  it('leaves the room off while the main zone plays music', () => {
+    expect(raumAktionen(config, { z2: { state: 'off' }, z1: { state: 'on', attributes: { source: 'NET' } } })).toEqual([]);
+    expect(raumAktionen(config, { z2: { state: 'on', attributes: { source: 'HEOS Music' } } })).toEqual([]);
   });
 });

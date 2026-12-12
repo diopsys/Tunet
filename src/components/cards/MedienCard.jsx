@@ -49,6 +49,7 @@ export function resolveMedienConfig(settings) {
           entity: m.tv.entity,
           surround: typeof m.tv.surround === 'string' ? m.tv.surround : null,
           surroundTvQuelle: typeof m.tv.surroundTvQuelle === 'string' ? m.tv.surroundTvQuelle : null,
+          surroundName: typeof m.tv.surroundName === 'string' && m.tv.surroundName.trim() ? m.tv.surroundName.trim() : 'Surround',
           apps: (Array.isArray(m.tv.apps) ? m.tv.apps : []).filter((a) => a && typeof a.name === 'string' && typeof a.source === 'string'),
           sat: m.tv.sat && typeof m.tv.sat.entity === 'string' ? m.tv.sat : null,
           fernbedienung: m.tv.fernbedienung || null,
@@ -70,6 +71,19 @@ export function medienModus(config, entities) {
   return 'aus';
 }
 
+// HEOS heißt in der Hauptzone „NET“, in Zone 2 „HEOS Music“ – beides ist derselbe Eingang
+const HEOS = ['NET', 'HEOS Music'];
+
+/** Läuft die Hauptzone (Surround) schon auf dem Eingang des Players, also Musik statt Fernsehen?
+ *  Dann spielt die Musik dort, und der Raum wird beim Start nicht zusätzlich eingeschaltet. */
+export function hauptAufPlayer(config, entities) {
+  const haupt = config?.tv?.surround ? entities?.[config.tv.surround] : null;
+  const q = config?.musik?.zoneQuelle;
+  if (!q || !istAn(haupt)) return false;
+  const s = haupt.attributes?.source;
+  return s === q || (HEOS.includes(s) && HEOS.includes(q));
+}
+
 /** „Aus“ ohne Fernseher: die Zone und die Hauptzone, falls sie noch läuft. */
 export function zonenAusIds(config, entities) {
   const haupt = config.tv?.surround;
@@ -84,17 +98,30 @@ export function quelleAktiv(quelle, zone, entities) {
   return false;
 }
 
+/** Pseudo-Aktion für nacheinander(): nur warten, kein Dienstaufruf. */
+export const WARTEN = '__warten';
+
+/** Nach dem Einschalten/Umschalten der Zone braucht der Receiver (Marantz/HEOS) einige Sekunden,
+ *  bis sein Eingang bereit ist. Kommt der Stream früher, bricht HEOS ihn ab („Unable to play media“). */
+export const ZONE_ANLAUF_MS = import.meta.env?.MODE === 'test' ? 0 : 5000;
+
+/** Zone einschalten, Quelle wählen und warten, bis der Receiver den Player annimmt. */
+export function zoneWecken(zoneId, quelle) {
+  return [
+    ['media_player', 'turn_on', { entity_id: zoneId }],
+    ['media_player', 'select_source', { entity_id: zoneId, source: quelle }],
+    [WARTEN, null, { ms: ZONE_ANLAUF_MS }],
+  ];
+}
+
 /** Abspielen/Pause: ist der Raum aus, vor dem Starten erst auf den Eingang des Players stellen –
  *  sonst weckt der Player (z. B. HEOS) die Hauptzone des Receivers statt des Raums. Pause weckt
  *  nichts (Spotify kann z. B. gerade auf einem anderen Gerät laufen). */
 export function playAktionen(config, entities, playerId = config.player) {
   const zone = config.zone ? entities[config.zone] : null;
   const startet = entities[playerId]?.state !== 'playing';
-  const vorher = startet && config.zone && config.musik?.zoneQuelle && !istAn(zone)
-    ? [
-        ['media_player', 'turn_on', { entity_id: config.zone }],
-        ['media_player', 'select_source', { entity_id: config.zone, source: config.musik.zoneQuelle }],
-      ]
+  const vorher = startet && config.zone && config.musik?.zoneQuelle && !istAn(zone) && !hauptAufPlayer(config, entities)
+    ? zoneWecken(config.zone, config.musik.zoneQuelle)
     : [];
   return [...vorher, ['media_player', 'media_play_pause', { entity_id: playerId }]];
 }
@@ -127,6 +154,7 @@ export function beideZonenAktionen(zoneId, hauptId, entities, hauptZuerst = fals
  *  dem Einschalten, manche Geräte verlieren sie sonst). */
 export async function nacheinander(callService, aktionen) {
   for (const [d, s, data] of aktionen) {
+    if (d === WARTEN) { await new Promise((r) => setTimeout(r, data?.ms || 0)); continue; }
     try { await callService?.(d, s, data); } catch { /* nächste trotzdem */ }
   }
 }
