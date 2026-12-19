@@ -33,6 +33,8 @@ const istAn = (e) => Boolean(e) && AN.includes(e.state);
 const idAus = (uri) => String(uri || '').split(':').pop();
 const schlaf = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const istTitel = (t) => Boolean(t) && (!t.media_type || t.media_type === 'track');
+// lässt sich zu Titeln aufklappen und so einreihen (Album, Playlist, Künstler, Genre, gespeicherte Liste)
+const istSammelbar = (t) => Boolean(t) && ['album', 'playlist', 'artist', 'genre', 'gespeichert'].includes(t.media_type) && t.aufklappbar !== false;
 
 async function dienst(conn, domain, service, data) {
   if (!conn?.sendMessagePromise) return null;
@@ -514,56 +516,61 @@ function MediaLibrary({ config, conn, raum, apiRef, suchRef, mehrfach, setMehrfa
   // Album, Playlist, Künstler oder gespeicherte Liste öffnen
   const oeffnet = useRef(null);
   const geoeffnetUm = useRef(0);
+  // Inhalt eines Albums, einer Playlist, eines Künstlers, Genres oder einer gespeicherten Liste
+  const inhaltLaden = async (item) => {
+    let items = [];
+    let kontext = null;
+    let fehler = null;
+    let mehr = null;
+    let genreId = null;
+    if (item.media_type === 'gespeichert') {
+      items = await gespeicherteLaden(item.uri);
+    } else if (item.media_type === 'genre') {
+      const [alben, titel] = await Promise.all([fetchMedienGenreAlben(item.genreId), fetchMedienGenreTitel(item.genreId)]);
+      fehler = alben?.fehler || titel?.fehler || null;
+      const t = titel?.items || [];
+      items = [...(alben?.items || []), ...t].map(maTitel).filter((x) => x && !(sp?.entity && istSpotifyUri(x.uri)));
+      genreId = item.genreId;
+      mehr = t.length === GENRE_TITEL_SEITE ? GENRE_TITEL_SEITE : null;
+    } else if (item.quelle === 'spotify') {
+      const id = idAus(item.uri);
+      if (item.media_type === 'playlist') {
+        items = spListe(await spDienst(conn, 'get_playlist_items', { entity_id: sp.entity, playlist_id: id, limit_total: 200 }));
+        kontext = item.uri;
+      } else if (item.media_type === 'album') {
+        items = spListe(await spDienst(conn, 'get_album_tracks', { entity_id: sp.entity, album_id: id, limit_total: 50 }))
+          .map((t) => ({ ...t, image: t.image || item.image }));
+        kontext = item.uri;
+      } else if (item.media_type === 'artist') {
+        const r = await spDienst(conn, 'get_artist_top_tracks', { entity_id: sp.entity, artist_id: id });
+        items = (Array.isArray(r) ? r : r?.items || r?.tracks || []).map(spTitel).filter(Boolean);
+      }
+    } else {
+      // Alben aus Music Assistant über den Tunet-Server: alle Interpreten, Album-Interpret vorn
+      // (browse_media nennt je Titel nur den ersten, und den in falscher Reihenfolge)
+      if (item.quelle === 'ma' && item.media_type === 'album' && /^[a-z][a-z0-9_-]*:\/\/album\//i.test(item.uri || '')) {
+        const r = await fetchMedienAlbumTitel(item.uri).catch(() => null);
+        if (r?.aktiv && r.items?.length) {
+          items = r.items.map(maTitel).filter(Boolean).map((t) => ({ ...t, image: t.image || item.image || null }));
+        }
+      }
+      // Künstler über den Tunet-Server: Alben und alle Titel – browse_media nennt nur eigene Alben,
+      // Künstler, die nur auf Samplern vorkommen, blieben leer
+      if (item.quelle === 'ma' && item.media_type === 'artist' && /^[a-z][a-z0-9_-]*:\/\/artist\//i.test(item.uri || '')) {
+        const r = await fetchMedienKuenstler(item.uri).catch(() => null);
+        if (r?.aktiv && r.items?.length) items = r.items.map(maTitel).filter(Boolean);
+      }
+      if (!items.length) items = await aufklappen(conn, config.player, item);
+    }
+    return { items, kontext, mehr, fehler, genreId };
+  };
   const oeffnen = async (item) => {
     // Klick + Doppelklick lösen beides aus – dasselbe nur einmal öffnen
     if (oeffnet.current === item.uri) return;
     oeffnet.current = item.uri;
     setLaedt(true);
     try {
-      let items = [];
-      let kontext = null;
-      let fehler = null;
-      let mehr = null;
-      let genreId = null;
-      if (item.media_type === 'gespeichert') {
-        items = await gespeicherteLaden(item.uri);
-      } else if (item.media_type === 'genre') {
-        const [alben, titel] = await Promise.all([fetchMedienGenreAlben(item.genreId), fetchMedienGenreTitel(item.genreId)]);
-        fehler = alben?.fehler || titel?.fehler || null;
-        const t = titel?.items || [];
-        items = [...(alben?.items || []), ...t].map(maTitel).filter((x) => x && !(sp?.entity && istSpotifyUri(x.uri)));
-        genreId = item.genreId;
-        mehr = t.length === GENRE_TITEL_SEITE ? GENRE_TITEL_SEITE : null;
-      } else if (item.quelle === 'spotify') {
-        const id = idAus(item.uri);
-        if (item.media_type === 'playlist') {
-          items = spListe(await spDienst(conn, 'get_playlist_items', { entity_id: sp.entity, playlist_id: id, limit_total: 200 }));
-          kontext = item.uri;
-        } else if (item.media_type === 'album') {
-          items = spListe(await spDienst(conn, 'get_album_tracks', { entity_id: sp.entity, album_id: id, limit_total: 50 }))
-            .map((t) => ({ ...t, image: t.image || item.image }));
-          kontext = item.uri;
-        } else if (item.media_type === 'artist') {
-          const r = await spDienst(conn, 'get_artist_top_tracks', { entity_id: sp.entity, artist_id: id });
-          items = (Array.isArray(r) ? r : r?.items || r?.tracks || []).map(spTitel).filter(Boolean);
-        }
-      } else {
-        // Alben aus Music Assistant über den Tunet-Server: alle Interpreten, Album-Interpret vorn
-        // (browse_media nennt je Titel nur den ersten, und den in falscher Reihenfolge)
-        if (item.quelle === 'ma' && item.media_type === 'album' && /^[a-z][a-z0-9_-]*:\/\/album\//i.test(item.uri || '')) {
-          const r = await fetchMedienAlbumTitel(item.uri).catch(() => null);
-          if (r?.aktiv && r.items?.length) {
-            items = r.items.map(maTitel).filter(Boolean).map((t) => ({ ...t, image: t.image || item.image || null }));
-          }
-        }
-        // Künstler über den Tunet-Server: Alben und alle Titel – browse_media nennt nur eigene Alben,
-        // Künstler, die nur auf Samplern vorkommen, blieben leer
-        if (item.quelle === 'ma' && item.media_type === 'artist' && /^[a-z][a-z0-9_-]*:\/\/artist\//i.test(item.uri || '')) {
-          const r = await fetchMedienKuenstler(item.uri).catch(() => null);
-          if (r?.aktiv && r.items?.length) items = r.items.map(maTitel).filter(Boolean);
-        }
-        if (!items.length) items = await aufklappen(conn, config.player, item);
-      }
+      const { items, kontext, mehr, fehler, genreId } = await inhaltLaden(item);
       setStapel((s) => [...s, ansicht]);
       setAnsicht({ titel: [item.artist, item.name].filter(Boolean).join(' - '), quelle: item.quelle, kontext, items, mehr, fehler, genreId });
       geoeffnetUm.current = Date.now();
@@ -602,7 +609,29 @@ function MediaLibrary({ config, conn, raum, apiRef, suchRef, mehrfach, setMehrfa
   const items = ansicht?.items || [];
   const auswahl = wahl.auswahl;
   const erster = auswahl.length ? auswahl[0] : -1;
-  const gewaehlteTitel = auswahl.map((i) => items[i]).filter(istTitel);
+  const gewaehlt = auswahl.map((i) => items[i]).filter((t) => istTitel(t) || istSammelbar(t));
+  // Titel einreihen; Alben, Playlists, Künstler usw. werden dafür der Reihe nach aufgeklappt
+  const sammelt = useRef(false);
+  const einreihenAus = async (liste, art) => {
+    if (!liste.some(istSammelbar)) { onEinreihen(liste.filter(istTitel), art); return; }
+    if (sammelt.current) return;
+    sammelt.current = true;
+    setLaedt(true);
+    try {
+      const titel = [];
+      for (const t of liste) {
+        if (istTitel(t)) titel.push(t);
+        else {
+          const r = await inhaltLaden(t).catch(() => null);
+          titel.push(...(r?.items || []).filter(istTitel).map((x) => ({ ...x, image: x.image || t.image || null })));
+        }
+      }
+      onEinreihen(titel, art);
+    } finally {
+      sammelt.current = false;
+      setLaedt(false);
+    }
+  };
   const klick = (e, i, finger = false) => {
     const t = items[i];
     const einfach = !mehrfach && !e?.shiftKey && !e?.ctrlKey && !e?.metaKey;
@@ -679,9 +708,9 @@ function MediaLibrary({ config, conn, raum, apiRef, suchRef, mehrfach, setMehrfa
           </div>
           <div className="wa-fuss">
             <Knopf label="Abspielen (Enter)" disabled={erster < 0} onClick={() => spielen(erster)}>Play</Knopf>
-            <Knopf label="Als Nächstes" disabled={!gewaehlteTitel.length} onClick={() => onEinreihen(gewaehlteTitel, 'next')}>Enqueue</Knopf>
-            <Knopf label="Anhängen" disabled={!gewaehlteTitel.length} onClick={() => onEinreihen(gewaehlteTitel, 'add')}>Add</Knopf>
-            <Knopf label="Alle anhängen" disabled={!items.some(istTitel)} onClick={() => onEinreihen(items.filter(istTitel), 'add')}>Add all</Knopf>
+            <Knopf label="Als Nächstes" disabled={laedt || !gewaehlt.length} onClick={() => einreihenAus(gewaehlt, 'next')}>Enqueue</Knopf>
+            <Knopf label="Anhängen" disabled={laedt || !gewaehlt.length} onClick={() => einreihenAus(gewaehlt, 'add')}>Add</Knopf>
+            <Knopf label="Alle anhängen" disabled={laedt || !items.some((t) => istTitel(t) || istSammelbar(t))} onClick={() => einreihenAus(items.filter((t) => istTitel(t) || istSammelbar(t)), 'add')}>Add all</Knopf>
             <Knopf label="Mehrere wählen" led aktiv={mehrfach} onClick={() => setMehrfach(!mehrfach)}>Sel</Knopf>
             <Knopf label="Ausblenden und Gewählten spielen" onClick={() => onFade(erster >= 0 ? () => spielen(erster) : null)}>Fade</Knopf>
             {erster >= 0 && items[erster] && !istTitel(items[erster]) && (
