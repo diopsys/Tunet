@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildEnergyDays, energyStatIds, lastDayStarts } from '../utils/energyDaily';
+import EnergySankey from './EnergySankey';
 
 const DEVICE_COLORS = ['#38bdf8', '#a78bfa', '#f87171', '#facc15', '#2dd4bf', '#f472b6', '#a3e635', '#fb7185'];
 const OTHER_COLOR = '#94a3b8';
@@ -67,6 +68,7 @@ function Legend({ items }) {
 export default function VerbrauchView({ conn, entities, active }) {
   const [range, setRange] = useState(7);
   const [selected, setSelected] = useState(null);
+  const [dayView, setDayView] = useState('fluss');
   const { loading, error, list } = useEnergyDays(conn, range, active);
 
   const names = useMemo(() => {
@@ -164,12 +166,52 @@ export default function VerbrauchView({ conn, entities, active }) {
 
           {/* Ausgewählter Tag */}
           {day && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {dayLabel(day.start, true)} <span className="ml-1 font-light tabular-nums" style={{ color: '#81c784' }}>{fmt(day.house)} kWh</span>
+              </p>
+              <div className="flex rounded-xl p-0.5" style={{ backgroundColor: 'var(--glass-bg)' }}>
+                {[['fluss', 'Fluss'], ['liste', 'Liste']].map(([k, l]) => (
+                  <button key={k} onClick={() => setDayView(k)}
+                    className="rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-widest uppercase transition-all"
+                    style={dayView === k ? { backgroundColor: 'rgba(251,146,60,0.15)', color: '#fb923c' } : { color: 'var(--text-secondary)' }}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {day && dayView === 'fluss' && (
+            <div className="popup-surface rounded-2xl p-4">
+              <EnergySankey
+                total={day.house}
+                left={[
+                  { id: 'src-pv', label: 'PV', value: day.sources.pv + day.flows.pvBattery + day.flows.pvExport, color: SOURCE_COLORS.pv },
+                  { id: 'src-batt', label: 'Speicher', value: day.sources.battery, color: SOURCE_COLORS.battery },
+                  { id: 'src-grid', label: 'Netz', value: day.sources.grid + day.flows.gridBattery, color: SOURCE_COLORS.grid },
+                ]}
+                mid={[
+                  { id: 'house', label: 'Haus', value: day.house, color: '#81c784' },
+                  { id: 'charge', label: 'Speicher laden', value: day.flows.pvBattery + day.flows.gridBattery, color: SOURCE_COLORS.battery },
+                  { id: 'export', label: 'Einspeisung', value: day.flows.pvExport, color: '#4ade80' },
+                ]}
+                right={segs(day).sort((a, b) => b.kwh - a.kwh).map((x) => ({ id: `dev-${x.key}`, label: x.label, value: x.kwh, color: x.color }))}
+                links={[
+                  { from: 'src-pv', to: 'house', value: day.sources.pv, color: SOURCE_COLORS.pv },
+                  { from: 'src-batt', to: 'house', value: day.sources.battery, color: SOURCE_COLORS.battery },
+                  { from: 'src-grid', to: 'house', value: day.sources.grid, color: SOURCE_COLORS.grid },
+                  { from: 'src-pv', to: 'charge', value: day.flows.pvBattery, color: SOURCE_COLORS.pv },
+                  { from: 'src-grid', to: 'charge', value: day.flows.gridBattery, color: SOURCE_COLORS.grid },
+                  { from: 'src-pv', to: 'export', value: day.flows.pvExport, color: SOURCE_COLORS.pv },
+                  ...segs(day).sort((a, b) => b.kwh - a.kwh).map((x) => ({ from: 'house', to: `dev-${x.key}`, value: x.kwh, color: x.color })),
+                ]}
+              />
+            </div>
+          )}
+          {day && dayView === 'liste' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
               <div className="popup-surface rounded-2xl p-4 sm:col-span-3">
-                <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-medium text-[var(--text-primary)]">{dayLabel(day.start, true)}</p>
-                  <p className="text-lg font-light tabular-nums" style={{ color: '#81c784' }}>{fmt(day.house)} kWh</p>
-                </div>
+                <p className="mb-3 text-[10px] font-bold tracking-[0.15em] text-[var(--text-muted)] uppercase">Wer hat verbraucht</p>
                 <div className="space-y-2.5">
                   {segs(day).sort((a, b) => b.kwh - a.kwh).map((s) => {
                     const pct = day.house > 0 ? (s.kwh / day.house) * 100 : 0;

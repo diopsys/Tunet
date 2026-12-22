@@ -50,6 +50,11 @@ describe('energyDaily', () => {
     expect(d.sources.pv).toBe(0);
     expect(d.sources.battery).toBeCloseTo(2.3);
     expect(d.sources.grid).toBeCloseTo(19.2);
+    expect(d.flows.pvExport).toBeCloseTo(0.1);
+    expect(d.flows.pvBattery).toBeCloseTo(2.2);
+    expect(d.flows.gridBattery).toBeCloseTo(0.8);
+    // Netzbezug = Netz ins Haus + Netz in den Speicher
+    expect(d.sources.grid + d.flows.gridBattery).toBeCloseTo(20);
   });
 
   it('markiert Tage ohne Statistik', () => {

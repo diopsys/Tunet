@@ -69,6 +69,12 @@ export function buildEnergyDays(ids, stats, dayStarts) {
       devices: devs,
       other: Math.max(0, house - devSum),
       sources: { pv: pvDirect, battery: fromBattery, grid: Math.max(0, house - pvDirect - fromBattery) },
+      // Flüsse außerhalb des Hauses: Einspeisung aus PV, Speicherladung zuerst aus PV, Rest aus dem Netz
+      flows: (() => {
+        const pvExport = Math.min(pv, gridOut);
+        const pvBattery = Math.min(Math.max(0, pv - gridOut), battIn);
+        return { pvExport, pvBattery, gridBattery: Math.max(0, battIn - pvBattery) };
+      })(),
     };
   });
 }
