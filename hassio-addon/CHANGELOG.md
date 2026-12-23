@@ -4,6 +4,7 @@
 
 ### Added
 - Solar dialog: new “Verbrauch” tab – daily household consumption (7/14/30 days) as stacked bars split into the devices from the HA Energy dashboard and “other”; per selected day the energy flow as a Sankey diagram (PV/battery/grid → house, battery charging, export → consumers) or as a list with each device’s share and the source, plus totals and daily average
+- Light panel: Christmas tree (Tasmota plug) in the “EG” tab, shown only while the plug is reachable
 
 ## 1.31.16
 
