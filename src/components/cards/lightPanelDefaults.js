@@ -14,6 +14,7 @@ export const DEFAULT_LIGHT_PANEL_TABS = [
       { entityId: 'light.eg_hwr', name: 'HWR', sperreEntityId: 'switch.sperre_hwr' },
       { entityId: 'light.wohnzimmer_schattenfuge', name: 'Schattenfuge', sperreEntityId: 'input_boolean.sperre_beleuchtung_schattenfuge_wz' },
       { entityId: 'light.bogenlampe', name: 'Bogenlampe' },
+      { entityId: 'switch.tasmota_weihnachtsbaum1', name: 'Weihnachtsbaum', hideWhenUnavailable: true },
       { entityId: 'light.kuche_essen', name: 'Durchgang', sperreEntityId: 'input_boolean.sperre_beleuchtung_durchgang' },
       { entityId: 'light.eg_buro', name: 'Büro', sperreEntityId: 'switch.sperre_buro_eg_wled' },
     ],

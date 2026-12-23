@@ -3,6 +3,7 @@ import { getHistory, getHistoryRest, canUseHistoryRest } from '../services/haCli
 import { Sun, X } from '../icons';
 import { forecastFromCurve, readPv, resolvePvIds, usePvPeriodTotals } from '../components/cards/GenericPvCard';
 import AccessibleModalShell from '../components/ui/AccessibleModalShell';
+import VerbrauchView from '../components/VerbrauchView';
 
 const SOLAR_COLOR = '#fb923c';
 const BATT_COLOR = '#f06292';
@@ -521,6 +522,7 @@ export default function PvModal({
     { key: 'leistung', label: 'Leistung' },
     { key: 'prognose', label: 'Prognose' },
     { key: 'statistik', label: 'Statistik' },
+    { key: 'verbrauch', label: 'Verbrauch' },
   ];
 
   return (
@@ -806,6 +808,10 @@ export default function PvModal({
                 </div>
               </div>
             </div>
+          )}
+          {/* ── Tab: Verbrauch ── */}
+          {mainTab === 'verbrauch' && (
+            <VerbrauchView conn={conn} entities={entities} active={show} />
           )}
           {/* ── Tab: Energy Dashboard ── */}
           </div>{/* end scrollable content */}
