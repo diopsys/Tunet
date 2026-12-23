@@ -1,4 +1,4 @@
-## [Unreleased]
+## [1.31.17] — 2026-12-23
 
 ### Added
 - Solar-Dialog: neuer Tab „Verbrauch“ – Hausverbrauch je Tag (7/14/30 Tage) als gestapelte Balken, aufgeteilt auf die Geräte aus dem HA-Energie-Dashboard (Wärmepumpe, Server, Heizstab …) und „Sonstiges“; für den gewählten Tag Energiefluss als Sankey-Diagramm (PV/Speicher/Netz → Haus, Speicher laden, Einspeisung → Verbraucher) oder als Liste mit Anteilen je Gerät und Herkunft, dazu Summen und Tagesschnitt des Zeitraums
